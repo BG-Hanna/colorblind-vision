@@ -5,3 +5,4 @@ venv/
 .vscode/
 *.egg-info/
 results/demo_panels/
+results/cli/
