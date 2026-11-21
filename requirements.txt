@@ -9,3 +9,5 @@ colorspacious
 scikit-image
 streamlit
 pytest
+seaborn
+plotly
