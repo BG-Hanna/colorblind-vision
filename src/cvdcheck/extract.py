@@ -1,1 +1,287 @@
 # extract.py - extract_colours(rgb, is_jpeg): palette, area fractions, per-pixel labels. Owner: Hanna
+
+
+"""Extract categorical colours from a chart and assign pixels to them."""
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .gate.clusters import build_clusters, drop_blend_clusters
+from .gate.colour import quantise_index, rgb_to_lab
+from .gate.config import GateConfig
+
+
+@dataclass(frozen=True)
+class ExtractConfig:
+    """Configuration for categorical colour extraction."""
+
+    min_colours: int = 2
+    max_colours: int = 7
+
+    # Minimum fraction of image pixels required for a category.
+    # Lower than the gate threshold to retain small chart elements.
+    min_share: float = 0.0005
+
+    # Maximum CIE76 distance for assigning a pixel to a category.
+    assign_distance: float = 25.0
+
+    # Reuse the gate's clustering parameters.
+    gate: GateConfig = field(default_factory=GateConfig)
+
+
+class ExtractionError(Exception):
+    """Raised when an image cannot provide a usable categorical palette."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Extraction:
+    """Extracted palette, category shares and per-pixel category labels."""
+
+    palette: np.ndarray  # (N, 3), uint8, largest category first
+    shares: np.ndarray   # (N,), fraction of all image pixels
+    labels: np.ndarray   # (H, W), category index or -1
+
+    @property
+    def n(self) -> int:
+        return len(self.palette)
+
+
+def _validate_config(cfg: ExtractConfig) -> None:
+    """Validate extraction and clustering parameters."""
+
+    if not isinstance(cfg, ExtractConfig):
+        raise TypeError("cfg must be an ExtractConfig instance.")
+
+    if (
+        isinstance(cfg.min_colours, bool)
+        or not isinstance(cfg.min_colours, (int, np.integer))
+        or isinstance(cfg.max_colours, bool)
+        or not isinstance(cfg.max_colours, (int, np.integer))
+    ):
+        raise ValueError("min_colours and max_colours must be integers.")
+
+    if cfg.min_colours < 2 or cfg.max_colours < cfg.min_colours:
+        raise ValueError(
+            "Expected 2 <= min_colours <= max_colours."
+        )
+
+    if not np.isfinite(cfg.min_share) or not 0 < cfg.min_share <= 1:
+        raise ValueError("min_share must be in the interval (0, 1].")
+
+    if not np.isfinite(cfg.assign_distance) or cfg.assign_distance < 0:
+        raise ValueError("assign_distance must be finite and non-negative.")
+
+    gate = cfg.gate
+    if not isinstance(gate, GateConfig):
+        raise TypeError("cfg.gate must be a GateConfig instance.")
+
+    if (
+        isinstance(gate.quant_bits, bool)
+        or not isinstance(gate.quant_bits, (int, np.integer))
+        or not 1 <= gate.quant_bits <= 8
+    ):
+        raise ValueError("gate.quant_bits must be an integer between 1 and 8.")
+
+    if not np.isfinite(gate.link_delta_e) or gate.link_delta_e < 0:
+        raise ValueError("gate.link_delta_e must be finite and non-negative.")
+
+    if (
+        not np.isfinite(gate.blend_tolerance_rgb)
+        or gate.blend_tolerance_rgb < 0
+    ):
+        raise ValueError(
+            "gate.blend_tolerance_rgb must be finite and non-negative."
+        )
+
+    if (
+        not np.isfinite(gate.blend_max_share_ratio)
+        or not 0 < gate.blend_max_share_ratio <= 1
+    ):
+        raise ValueError(
+            "gate.blend_max_share_ratio must be in the interval (0, 1]."
+        )
+
+    if not np.isfinite(gate.chroma_min) or gate.chroma_min < 0:
+        raise ValueError("gate.chroma_min must be finite and non-negative.")
+
+
+def _validate_image(rgb: np.ndarray) -> np.ndarray:
+    """Validate an already decoded RGB image."""
+
+    image = np.asarray(rgb)
+
+    if image.ndim != 3 or image.shape[-1] != 3:
+        raise ExtractionError(
+            "INVALID_IMAGE",
+            "Expected an RGB image with shape (height, width, 3).",
+        )
+
+    if image.shape[0] == 0 or image.shape[1] == 0:
+        raise ExtractionError(
+            "INVALID_IMAGE",
+            "The image must have non-zero height and width.",
+        )
+
+    if image.dtype != np.uint8:
+        raise ExtractionError(
+            "INVALID_IMAGE",
+            "Expected RGB pixel values with dtype uint8.",
+        )
+
+    return image
+
+
+def extract_palette(
+    rgb: np.ndarray,
+    cfg: ExtractConfig = ExtractConfig(),
+) -> Extraction:
+    """
+    Extract categorical colours and assign image pixels to them.
+
+    Pixels farther than cfg.assign_distance from every category centre
+    receive label -1. Background, text and axes are therefore not
+    guaranteed to remain unlabelled if their colours resemble a category.
+    """
+
+    _validate_config(cfg)
+    image = _validate_image(rgb)
+
+    gate = cfg.gate
+    levels = 1 << gate.quant_bits
+
+    index = quantise_index(image, gate.quant_bits)
+    counts = np.bincount(index.ravel(), minlength=levels ** 3)
+
+    clusters = build_clusters(
+        image,
+        index,
+        counts,
+        cfg.min_share,
+        gate.link_delta_e,
+    )
+
+    clusters = drop_blend_clusters(
+        clusters,
+        gate.blend_tolerance_rgb,
+        gate.blend_max_share_ratio,
+    )
+
+    categories = [
+        cluster for cluster in clusters
+        if cluster.chroma >= gate.chroma_min
+    ]
+
+    n_categories = len(categories)
+
+    if not cfg.min_colours <= n_categories <= cfg.max_colours:
+        raise ExtractionError(
+            "CATEGORY_COUNT",
+            (
+                f"Found {n_categories} categories; expected "
+                f"{cfg.min_colours} to {cfg.max_colours}."
+            ),
+        )
+
+    # build_clusters already sorts clusters by descending area share.
+    palette = np.clip(
+        np.rint(np.array([cluster.rgb for cluster in categories])),
+        0,
+        255,
+    ).astype(np.uint8)
+
+    shares = np.asarray(
+        [cluster.share for cluster in categories],
+        dtype=np.float64,
+    )
+
+    centres_lab = rgb_to_lab(palette.astype(np.float64) / 255.0)
+
+    labels = _assign_pixels(
+        image,
+        centres_lab,
+        cfg.assign_distance,
+    )
+
+    return Extraction(
+        palette=palette,
+        shares=shares,
+        labels=labels,
+    )
+
+
+def _assign_pixels(
+    rgb: np.ndarray,
+    centres_lab: np.ndarray,
+    max_distance: float,
+    chunk_size: int = 250_000,
+) -> np.ndarray:
+    """
+    Assign each pixel to its nearest category using CIE76 distance.
+
+    Pixels outside max_distance receive -1.
+
+    Processing chunks bounds temporary memory usage for large images.
+    Unique colours are evaluated only once per chunk.
+    """
+
+    image = np.asarray(rgb)
+    centres = np.asarray(centres_lab, dtype=np.float64)
+
+    if image.ndim != 3 or image.shape[-1] != 3:
+        raise ValueError("rgb must have shape (height, width, 3).")
+
+    if image.dtype != np.uint8:
+        raise ValueError("rgb must have dtype uint8.")
+
+    if centres.ndim != 2 or centres.shape[1] != 3 or len(centres) == 0:
+        raise ValueError("centres_lab must have shape (N, 3), with N >= 1.")
+
+    if not np.all(np.isfinite(centres)):
+        raise ValueError("centres_lab must contain only finite values.")
+
+    if not np.isfinite(max_distance) or max_distance < 0:
+        raise ValueError("max_distance must be finite and non-negative.")
+
+    if (
+        isinstance(chunk_size, bool)
+        or not isinstance(chunk_size, (int, np.integer))
+        or chunk_size < 1
+    ):
+        raise ValueError("chunk_size must be a positive integer.")
+
+    flat = image.reshape(-1, 3)
+    output = np.full(len(flat), -1, dtype=np.int32)
+
+    for start in range(0, len(flat), chunk_size):
+        end = min(start + chunk_size, len(flat))
+        chunk = flat[start:end]
+
+        unique_colours, inverse = np.unique(
+            chunk,
+            axis=0,
+            return_inverse=True,
+        )
+
+        colours_lab = rgb_to_lab(
+            unique_colours.astype(np.float64) / 255.0
+        )
+
+        distances = np.linalg.norm(
+            colours_lab[:, None, :] - centres[None, :, :],
+            axis=2,
+        )
+
+        nearest_distance = distances.min(axis=1)
+        nearest_category = distances.argmin(axis=1)
+
+        nearest_category[nearest_distance > max_distance] = -1
+
+        output[start:end] = nearest_category[inverse]
+
+    return output.reshape(image.shape[:2])
