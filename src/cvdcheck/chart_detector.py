@@ -123,7 +123,7 @@ def _limit_resolution(rgb: np.ndarray, max_side: int) -> np.ndarray:
         return rgb
     scale = max_side / max(height, width)
     size = (max(1, round(width * scale)), max(1, round(height * scale)))
-    return np.asarray(Image.fromarray(rgb).resize(size, Image.LANCZOS), dtype=np.uint8)
+    return np.asarray(Image.fromarray(rgb).resize(size, Image.Resampling.LANCZOS), dtype=np.uint8)
 
 
 def _as_json(result: GateResult) -> dict:
