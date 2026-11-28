@@ -162,7 +162,7 @@ def make_panel(report, out_path=None):
         if not show_sims:
             axn = fig.add_subplot(gs[r, 1])         # rejected image: the message goes next to it
             axn.set_axis_off()
-            axn.text(0.5, 0.5, note, ha="center", va="center", fontsize=12, style="italic", wrap=True)
+            axn.text(0.5, 0.5,  note or "", ha="center", va="center", fontsize=12, style="italic", wrap=True)
             continue
         for c, cvd in enumerate(CVD_TYPES, start=1):
             axs = fig.add_subplot(gs[r, c])
