@@ -98,7 +98,7 @@ def _load_rgb(path):
     bg.alpha_composite(im)
     im = bg.convert("RGB")
     if im.width > MAX_WIDTH:
-        im = im.resize((MAX_WIDTH, round(im.height * MAX_WIDTH / im.width)), Image.LANCZOS)
+        im = im.resize((MAX_WIDTH, round(im.height * MAX_WIDTH / im.width)), Image.Resampling.LANCZOS)
     return np.asarray(im)
 
 

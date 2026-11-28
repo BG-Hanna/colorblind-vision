@@ -48,10 +48,12 @@ class Report:
 # adapters
 def _default_detector():
     try:
-        from cvdcheck.chart_detector import detect
+        from cvdcheck.chart_detector import detect_array
     except ImportError as e:
-        raise NotImplementedError(f"chart_detector.detect() does not exist yet (Khaoula's module).") from e
-    return detect
+        raise NotImplementedError(
+            "chart_detector.detect_array() does not exist."
+        ) from e
+    return detect_array
 
 def _default_extractor():
     try:
