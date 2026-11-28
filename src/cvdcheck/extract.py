@@ -1,5 +1,5 @@
-# extract.py - extract_colours(rgb, is_jpeg): palette, area fractions, per-pixel labels. Owner: Hanna
 
+# extract.py - extract_colours(rgb, is_jpeg): palette, area fractions, per-pixel labels. Owner: Hanna
 
 """Extract categorical colours from a chart and assign pixels to them."""
 
@@ -213,6 +213,19 @@ def extract_palette(
         shares=shares,
         labels=labels,
     )
+
+
+def extract_colours(
+    rgb: np.ndarray,
+    is_jpeg: bool = False,
+) -> Extraction:
+    """
+    Compatibility wrapper for the integrated pipeline.
+
+    The image is already decoded as RGB, so its original file
+    format does not affect the extraction process.
+    """
+    return extract_palette(rgb)
 
 
 def _assign_pixels(

@@ -1,4 +1,3 @@
-
 """Recolour chart categories using a colour-blind-friendly palette.
 
 The module:
@@ -27,6 +26,15 @@ class RecolourResult:
     separation_before: float
     separation_after: float
     changed_pixels: int
+
+    def __array__(self, dtype=None, copy=None):
+        """Allow NumPy to interpret the result as its recoloured image."""
+        result = np.asarray(self.rgb, dtype=dtype)
+
+        if copy is True:
+            result = result.copy()
+
+        return result
 
 
 @dataclass(frozen=True)
@@ -161,7 +169,19 @@ def recolour(rgb, extraction, cfg=RecolourConfig(), alpha=None):
         if alpha.shape != rgb.shape[:2] or alpha.dtype != np.uint8:
             raise ValueError("alpha must be a uint8 array with shape (H, W).")
 
-    new_palette, separation_after = choose_palette(original, cfg)
+    # A supplied palette must be applied exactly in category order.
+    if isinstance(cfg, RecolourConfig):
+        new_palette, separation_after = choose_palette(original, cfg)
+    else:
+        new_palette = _validate_palette(cfg)
+
+        if len(new_palette) != len(original):
+            raise ValueError(
+                "The replacement palette must contain exactly "
+                "one colour per original category."
+            )
+
+        separation_after = palette_separation(new_palette)
 
     # Calculate the CIELAB shift for each category.
     shift = rgb_to_lab(new_palette) - rgb_to_lab(original)
