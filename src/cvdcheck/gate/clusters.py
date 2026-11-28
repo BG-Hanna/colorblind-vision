@@ -63,19 +63,21 @@ def median_nearest_delta_e(clusters: list) -> float:
     return float(np.median(distances.min(axis=1)))
 
 
-def drop_blend_clusters(clusters: list, tolerance_rgb: float, max_share_ratio: float) -> list:
+def drop_blend_clusters(clusters: list, tolerance_rgb: float, max_share_ratio: float,
+                        chroma_min=None) -> list:
     """Remove clusters that lie on the RGB segment between two much larger clusters.
 
-    The share guard (a cluster is a candidate only if its share is at most
-    `max_share_ratio` times each parent's) protects smooth gradients, whose
-    neighbours have similar areas.
+    With chroma_min, a neutral cluster (text, axes, outlines) can be a parent only if
+    it is the largest cluster (the background). Without it, behaviour is unchanged.
     """
     rgb = np.array([c.rgb for c in clusters], dtype=float)
     shares = np.array([c.share for c in clusters])
+    can_parent = np.array([chroma_min is None or j == 0 or c.chroma >= chroma_min
+                           for j, c in enumerate(clusters)])
     kept = []
     for i, cluster in enumerate(clusters):
         parents = np.flatnonzero(
-            (np.arange(len(clusters)) != i) & (shares >= shares[i] / max_share_ratio)
+            (np.arange(len(clusters)) != i) & (shares >= shares[i] / max_share_ratio) & can_parent
         )
         if not _near_segment_between_two(rgb[i], rgb[parents], tolerance_rgb):
             kept.append(cluster)
