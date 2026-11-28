@@ -1,4 +1,3 @@
-
 # extract.py - extract_colours(rgb, is_jpeg): palette, area fractions, per-pixel labels. Owner: Hanna
 
 """Extract categorical colours from a chart and assign pixels to them."""
@@ -9,6 +8,8 @@ import numpy as np
 
 from .gate.clusters import build_clusters, drop_blend_clusters
 from .gate.colour import quantise_index, rgb_to_lab
+from .cvd import ciede2000
+from .gate.clusters import Cluster, _connected_labels, build_clusters, drop_blend_clusters
 from .gate.config import GateConfig
 
 
@@ -21,14 +22,16 @@ class ExtractConfig:
 
     # Minimum fraction of image pixels required for a category.
     # Lower than the gate threshold to retain small chart elements.
-    min_share: float = 0.0005
+    min_share: float = 0.0003
 
     # Maximum CIE76 distance for assigning a pixel to a category.
     assign_distance: float = 25.0
 
+    # Categories closer than this (CIEDE2000) count as one colour (JPEG noise).
+    merge_delta_e: float = 5.0
+
     # Reuse the gate's clustering parameters.
     gate: GateConfig = field(default_factory=GateConfig)
-
 
 class ExtractionError(Exception):
     """Raised when an image cannot provide a usable categorical palette."""
@@ -136,7 +139,6 @@ def _validate_image(rgb: np.ndarray) -> np.ndarray:
 
     return image
 
-
 def extract_palette(
     rgb: np.ndarray,
     cfg: ExtractConfig = ExtractConfig(),
@@ -145,8 +147,10 @@ def extract_palette(
     Extract categorical colours and assign image pixels to them.
 
     Pixels farther than cfg.assign_distance from every category centre
-    receive label -1. Background, text and axes are therefore not
-    guaranteed to remain unlabelled if their colours resemble a category.
+    receive label -1, and so do pixels that are closer to the chart
+    background (the dominant colour on the image border) than to any
+    category, so a light category colour cannot swallow the background.
+    Categories closer than cfg.merge_delta_e (CIEDE2000) are merged into one.
     """
 
     _validate_config(cfg)
@@ -170,12 +174,15 @@ def extract_palette(
         clusters,
         gate.blend_tolerance_rgb,
         gate.blend_max_share_ratio,
+        gate.chroma_min,
     )
 
     categories = [
         cluster for cluster in clusters
         if cluster.chroma >= gate.chroma_min
     ]
+
+    categories = _merge_close(categories, cfg.merge_delta_e)
 
     n_categories = len(categories)
 
@@ -188,7 +195,7 @@ def extract_palette(
             ),
         )
 
-    # build_clusters already sorts clusters by descending area share.
+    # _merge_close returns clusters sorted by descending area share.
     palette = np.clip(
         np.rint(np.array([cluster.rgb for cluster in categories])),
         0,
@@ -206,6 +213,7 @@ def extract_palette(
         image,
         centres_lab,
         cfg.assign_distance,
+        background_lab=_background_lab(image),
     )
 
     return Extraction(
@@ -227,12 +235,39 @@ def extract_colours(
     """
     return extract_palette(rgb)
 
+def _merge_close(categories, max_de):
+    """Merge categories whose colours are within max_de of each other."""
+    if len(categories) < 2:
+        return categories
+    lab = np.array([c.lab for c in categories])
+    groups = _connected_labels(ciede2000(lab[:, None, :], lab[None, :, :]) <= max_de)
+    merged = []
+    for g in np.unique(groups):
+        members = [c for c, k in zip(categories, groups) if k == g]
+        w = np.array([c.share for c in members])
+        total = w.sum()
+        merged.append(Cluster(
+            share=float(total),
+            rgb=(w[:, None] * np.array([c.rgb for c in members])).sum(axis=0) / total,
+            lab=(w[:, None] * np.array([c.lab for c in members])).sum(axis=0) / total,
+        ))
+    return sorted(merged, key=lambda c: c.share, reverse=True)
+
+def _background_lab(image: np.ndarray) -> np.ndarray:
+    """Lab colour of the chart background: the most frequent colour along the image border."""
+
+    border = np.concatenate([image[0], image[-1], image[:, 0], image[:, -1]])
+    colours, counts = np.unique(border, axis=0, return_counts=True)
+    background = colours[counts.argmax()].astype(np.float64) / 255.0
+    return rgb_to_lab(background[None, :])[0]
+
 
 def _assign_pixels(
     rgb: np.ndarray,
     centres_lab: np.ndarray,
     max_distance: float,
     chunk_size: int = 250_000,
+    background_lab=None,
 ) -> np.ndarray:
     """
     Assign each pixel to its nearest category using CIE76 distance.
@@ -293,7 +328,12 @@ def _assign_pixels(
         nearest_distance = distances.min(axis=1)
         nearest_category = distances.argmin(axis=1)
 
-        nearest_category[nearest_distance > max_distance] = -1
+        outside = nearest_distance > max_distance
+        if background_lab is not None:
+            # a pixel at least as close to the background as to any category is background
+            background_distance = np.linalg.norm(colours_lab - background_lab, axis=1)
+            outside |= background_distance <= nearest_distance
+        nearest_category[outside] = -1
 
         output[start:end] = nearest_category[inverse]
 
