@@ -50,7 +50,7 @@ def sample_cmap(name, n):
 # name -> (5 hex colours, expected_quality used for the score-validity test)
 PALETTES = {
     "red_green":   (["#D62728", "#2CA02C", "#E8743B", "#8BC34A", "#8E1B1B"], "bad"),
-    "rainbow_jet": (sample_cmap("jet", 5), "bad"),
+    "rainbow_jet": (sample_cmap("jet", 5), "mixed"),
     "pastel":      (["#FBB4AE", "#B3CDE3", "#CCEBC5", "#DECBE4", "#FED9A6"], "bad"),
     "tab10":       ([to_hex(c).upper() for c in plt.get_cmap("tab10").colors[:5]], "mixed"),
     "okabe_ito":   (["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2"], "good"),

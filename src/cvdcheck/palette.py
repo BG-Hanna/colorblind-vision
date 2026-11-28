@@ -57,10 +57,10 @@ def propose_palette(palette, T=15.0, include_black=False):
     chosen = cand[list(best)]
 
     # best assignment: smallest total change from the old colours
-    cost = ciede2000(rgb_to_lab(old)[:, None, :], rgb_to_lab(chosen)[None, :, :])  
+    cost = ciede2000(rgb_to_lab(old)[:, None, :], rgb_to_lab(chosen)[None, :, :])
     perms = np.array(list(permutations(range(k))))
     total = cost[np.arange(k), perms].sum(axis=1)
-    order = perms[int(total.argmin())]                  
+    order = perms[int(total.argmin())]
 
     new = chosen[order]
     return Proposal(new_palette=new,

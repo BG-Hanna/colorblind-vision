@@ -42,7 +42,10 @@ __all__ = ["detect", "detect_array", "GateResult", "InvalidImageError"]
 
 
 def detect(path, cfg: GateConfig = GateConfig(), limits: ImageLimits = ImageLimits()) -> GateResult:
-    """Validate a PNG/JPEG file and classify it. Raises InvalidImageError on bad input."""
+    """Validate and classify an image from a path or an RGB array."""
+    if isinstance(path, np.ndarray):
+        return detect_array(path, cfg)
+
     return detect_array(load_image(path, limits).rgb, cfg)
 
 

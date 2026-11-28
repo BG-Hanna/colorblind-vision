@@ -69,6 +69,14 @@ def _default_recolourer():
         raise NotImplementedError(f"recolour.recolour() does not exist yet (Hanna's module).") from e
     return recolour
 
+def _extraction_errors():
+    """Exception type(s) raised by Hanna's extractor when it cannot find 2 to 7 colours."""
+    try:
+        from cvdcheck.extract import ExtractionError
+        return ExtractionError
+    except ImportError:
+        return ()
+
 # helpers
 def _load_full_rgb(path):
     """Full-size HxWx3 uint8, transparency composited onto white."""
@@ -111,7 +119,11 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
             return finish()
 
     # colours of the categories
-    ex = (extractor or _default_extractor())(rgb, is_jpeg)
+    try:
+        ex = (extractor or _default_extractor())(rgb, is_jpeg)
+    except _extraction_errors() as e:                # e.g. JPEG noise gives too many colours
+        report.gate = _gate("CHART_UNSUPPORTED", f"Colour extraction failed: {e}")
+        return finish()
     report.extraction = ex
     palette = np.rint(np.asarray(ex.palette, dtype=np.float64)).clip(0, 255).astype(np.uint8)
     n = len(palette)

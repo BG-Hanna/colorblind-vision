@@ -7,7 +7,7 @@
     pairwise_de(palette, cvd)   KxK table of differences (cvd optional)
 
 Simulation: Machado et al. (2009), severity 1.0. http://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html
-Colour difference: Sharma et al. (2005). 
+Colour difference: Sharma et al. (2005).
                    CIEDE2000 scale: about 2 is barely visible, 15 or more is clearly different.
 """
 import numpy as np
@@ -113,7 +113,7 @@ def ciede2000(lab1, lab2):
     # blue-region rotation term
     R_C = 2 * np.sqrt(C_avg ** 7 / (C_avg ** 7 + 25.0 ** 7))
     R_T = -np.sin(np.radians(60 * np.exp(-(((h_avg - 275) / 25) ** 2)))) * R_C
-    
+
     tl, tc, th = dL / S_L, dC / S_C, dH / S_H
     return np.sqrt(np.maximum(tl ** 2 + tc ** 2 + th ** 2 + R_T * tc * th, 0.0))
 
