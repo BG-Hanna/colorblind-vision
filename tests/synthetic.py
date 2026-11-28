@@ -5,8 +5,10 @@ Ground truth is stated in each docstring: the number of categories we put in.
 """
 
 import colorsys
+import io
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 # Okabe & Ito (2008), the colour-blind-safe reference palette.
 OKABE_ITO = [
@@ -72,3 +74,33 @@ def hue_wheel(n: int) -> list:
         r, g, b = colorsys.hsv_to_rgb(k / n, 0.8, 0.9)
         colours.append((int(r * 255), int(g * 255), int(b * 255)))
     return colours
+
+
+def line_chart(colours, height: int = 600, width: int = 800, line_px: float = 2.5) -> np.ndarray:
+    """One thin anti-aliased polyline per colour on white, with black axes.
+
+    Ground truth: len(colours) categories. Each line covers well under 0.5 % of the
+    image, like the lines of a real matplotlib chart: this is the case a share threshold
+    on the whole image rejects once JPEG compression has blurred the lines.
+    Drawn at 4x and shrunk, which gives the soft edges of real anti-aliased plots.
+    """
+    k = 4
+    image = Image.fromarray(blank(height * k, width * k))
+    draw = ImageDraw.Draw(image)
+    left, base = int(0.12 * width) * k, int(0.9 * height) * k
+    for i, colour in enumerate(colours):
+        xs = np.linspace(left + 10 * k, (width - 20) * k, 12)
+        ys = base - (40 + i * 30) * k - 60 * k * np.abs(np.sin(xs / (90.0 * k) + i))
+        draw.line(list(zip(xs.tolist(), ys.tolist())), fill=tuple(colour), width=round(line_px * k))
+    draw.line([(left, int(0.08 * height) * k), (left, base), ((width - 15) * k, base)],
+              fill=(0, 0, 0), width=2 * k)
+    small = image.resize((width, height), Image.Resampling.LANCZOS)
+    return np.asarray(small, dtype=np.uint8)
+
+
+def jpeg_roundtrip(rgb: np.ndarray, quality: int = 50) -> np.ndarray:
+    """Compress and decompress as JPEG (blurs thin lines, adds ringing noise)."""
+    buffer = io.BytesIO()
+    Image.fromarray(rgb).save(buffer, format="JPEG", quality=quality)
+    buffer.seek(0)
+    return np.asarray(Image.open(buffer).convert("RGB"), dtype=np.uint8)

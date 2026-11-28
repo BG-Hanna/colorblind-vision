@@ -7,7 +7,8 @@ from PIL import Image
 from cvdcheck.chart_detector import detect, detect_array
 from cvdcheck.gate.types import Reason, Verdict
 from cvdcheck.gate.validation import InvalidImageError
-from synthetic import OKABE_ITO, bar_chart, colourbar_heatmap, hue_wheel, random_noise
+from synthetic import (OKABE_ITO, bar_chart, colourbar_heatmap, hue_wheel, jpeg_roundtrip, line_chart,
+                       random_noise)
 
 
 def test_okabe_bars_supported_with_correct_count():
@@ -40,9 +41,10 @@ def test_ten_categories_too_many():
     assert result.detail is Reason.TOO_MANY_CATEGORIES and len(result.categories) == 10
 
 
-def test_grey_categories_too_few():
+def test_grey_categories_have_no_colour():
     result = detect_array(bar_chart([(90, 90, 90), (170, 170, 170), (40, 40, 40)]))
-    assert result.detail is Reason.TOO_FEW_COLOURS
+    assert result.detail is Reason.NO_COLOUR and result.verdict is Verdict.NON_CHART
+    assert not result.supported
 
 
 def test_single_colour_too_few():
@@ -82,3 +84,32 @@ def test_verdict_prints_as_plain_string():
 
 def test_deterministic():
     assert detect_array(bar_chart(OKABE_ITO[:4])) == detect_array(bar_chart(OKABE_ITO[:4]))
+
+
+@pytest.mark.parametrize("quality", [95, 75, 50])
+def test_thin_line_chart_survives_jpeg(quality):
+    # Regression: 70 valid JPEG line/scatter charts were rejected as "too few colours"
+    # because their lines cover far less than 0.2 % of the image.
+    figure = jpeg_roundtrip(line_chart(OKABE_ITO[:5]), quality)
+    result = detect_array(figure)
+    assert result.supported, result.reason
+    assert 4 <= len(result.categories) <= 7  # JPEG noise may add or merge one
+
+
+def test_thin_lines_png_exact_count():
+    result = detect_array(line_chart(OKABE_ITO[:5]))
+    assert result.supported and len(result.categories) == 5
+
+
+def test_single_thin_line_is_still_too_few():
+    # PNG only: on a JPEG a single line can split into two fringe colours (known limit).
+    result = detect_array(line_chart([OKABE_ITO[0]]))
+    assert result.detail is Reason.TOO_FEW_COLOURS
+
+
+def test_text_on_white_is_not_a_chart():
+    # black text on white: no coloured pixel at all
+    figure = bar_chart([(0, 0, 0)] * 2, axes=False)
+    result = detect_array(figure)
+    assert result.detail is Reason.NO_COLOUR and result.verdict is Verdict.NON_CHART
+    assert "No coloured" in result.reason

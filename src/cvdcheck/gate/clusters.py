@@ -1,7 +1,8 @@
 """Colour clusters: the candidate categories of a figure.
 
 Steps:
-  1. keep histogram bins covering at least `min_share` of the pixels;
+  1. keep histogram bins covering at least `min_share` of the pixels (a low floor; the real
+     decision "is this a category?" is made later by select_categories);
   2. describe each bin by the mean colour of its pixels (not the bin centre), so
      a flat colour split over two bins gives two almost identical means;
   3. join bins whose means are within `link_delta_e` (single linkage);
@@ -67,8 +68,14 @@ def drop_blend_clusters(clusters: list, tolerance_rgb: float, max_share_ratio: f
                         chroma_min=None) -> list:
     """Remove clusters that lie on the RGB segment between two much larger clusters.
 
-    With chroma_min, a neutral cluster (text, axes, outlines) can be a parent only if
-    it is the largest cluster (the background). Without it, behaviour is unchanged.
+    A cluster is a blend (anti-aliasing or JPEG mixture) if it is within `tolerance_rgb`
+    of the segment joining two clusters at least 1 / max_share_ratio times larger.
+
+    chroma_min (optional, used by extract.py only): a neutral cluster (text, axes,
+    outlines) can then be a parent only if it is the largest cluster (the background).
+    The chart detector does NOT pass it: it did not help the gate and cost one image
+    (337 -> 336). The extractor needs it: without it a tiny marker lying on the segment
+    between an axis grey and white is dropped (Oceania, share 0.00048, 5 -> 4 colours).
     """
     rgb = np.array([c.rgb for c in clusters], dtype=float)
     shares = np.array([c.share for c in clusters])
@@ -82,6 +89,25 @@ def drop_blend_clusters(clusters: list, tolerance_rgb: float, max_share_ratio: f
         if not _near_segment_between_two(rgb[i], rgb[parents], tolerance_rgb):
             kept.append(cluster)
     return kept
+
+
+def select_categories(clusters: list, chroma_min: float, min_share: float,
+                      min_fraction: float) -> list:
+    """Keep the coloured clusters that are real categories, largest first.
+
+    A cluster is kept if
+      - its chroma is at least `chroma_min` (grey, black and white are not categories);
+      - it covers at least `min_share` of the image (absolute floor against specks);
+      - it covers at least `min_fraction` of the *coloured* area (relative floor).
+
+    The relative floor is what makes thin lines and small markers countable: on a
+    JPEG line chart the lines cover under 0.5 % of the image, but each one is a large
+    part of all the coloured pixels. A floor on the share of the whole image rejected
+    them (70 valid JPEG line/scatter charts were wrongly called "too few colours").
+    """
+    coloured = [c for c in clusters if c.chroma >= chroma_min]
+    total = sum(c.share for c in coloured)
+    return [c for c in coloured if c.share >= min_share and c.share >= min_fraction * total]
 
 
 def _significant_bin_means(rgb, index, counts, min_share):

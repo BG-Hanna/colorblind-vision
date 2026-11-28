@@ -22,6 +22,7 @@ pip install -e .
 streamlit run app.py                                 # dashboard (demo mode until you upload a chart)
 python -m cvdcheck.cli path/to/chart.png             # command line
 python -m pytest                                     # tests
+python check_pipeline.py                             # end-to-end sanity check
 ```
 To rebuild the evaluation corpus: `python evaluation/generate_corpus.py` (see `data/README.md`).
 
@@ -38,6 +39,7 @@ To rebuild the evaluation corpus: `python evaluation/generate_corpus.py` (see `d
 | `results/`, `report/`, `slides/` | outputs, report, presentation | |
 
 ## Known limits
-- Only categorical charts with 2 to 7 flat colours. Heatmaps, continuous colour scales, photos and single-colour charts are reported as unsupported or not a chart.
-- JPG is the weak point: on our corpus the verdict is correct for 120 of 120 PNG charts (white and transparent background) but only about half of the JPG charts, because compression blurs thin lines and small markers.
+- Only categorical charts with 2 to 7 flat colours. Heatmaps, continuous colour scales, photos and single-colour charts are reported as unsupported or not a chart. A greyscale figure (no coloured pixel at all) is reported as "no coloured categories".
+- Chart gate, measured on our corpus (`python evaluation/evaluate_gate.py`): 409 of 414 images correct (98.8 %): 220/220 PNG, 178/180 JPG, 11/14 non-charts. Remaining errors: two JPG q75 scatter charts called "continuous" (compression noise), a flat cartoon and a flat logo accepted as charts (flat colours look like a chart to any pixel statistic), and a gradient called "continuous" instead of "not a chart".
+- JPG is still the weak point of the colour *extraction* (not of the gate): thin lines and small markers are blurred by compression, so `extract.py` finds the right number of colours on far fewer JPG line/scatter charts than on PNG. Prefer PNG exports.
 - Simulation is for full dichromacy (severity 1.0), the worst case.

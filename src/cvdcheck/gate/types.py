@@ -29,6 +29,7 @@ class Reason(str, Enum):
     CONTINUOUS = "continuous"
     TOO_MANY_CATEGORIES = "too_many_categories"
     TOO_FEW_COLOURS = "too_few_colours"
+    NO_COLOUR = "no_colour"
     OK = "ok"
 
 
@@ -36,7 +37,8 @@ MESSAGES = {
     Reason.NOT_A_CHART: "Looks like a photo or non-chart image.",
     Reason.CONTINUOUS: "Continuous colourmap detected; categorical recolouring not applicable.",
     Reason.TOO_MANY_CATEGORIES: "More than 7 categories.",
-    Reason.TOO_FEW_COLOURS: "Nothing to compare.",
+    Reason.TOO_FEW_COLOURS: "Only one colour found: nothing to compare.",
+    Reason.NO_COLOUR: "No coloured categories found (greyscale, text or non-chart image).",
     Reason.OK: "Chart supported.",
 }
 
@@ -45,6 +47,7 @@ VERDICT_OF = {
     Reason.CONTINUOUS: Verdict.UNSUPPORTED,
     Reason.TOO_MANY_CATEGORIES: Verdict.UNSUPPORTED,
     Reason.TOO_FEW_COLOURS: Verdict.UNSUPPORTED,
+    Reason.NO_COLOUR: Verdict.NON_CHART,
     Reason.OK: Verdict.SUPPORTED,
 }
 

@@ -11,8 +11,10 @@ Decision cascade (each step can stop early):
     chart score too low      -> NON_CHART
     colour clusters          gate/clusters.py
     blend filter             gate/clusters.py
+    category selection       gate/clusters.py (chroma, absolute and relative share)
     count saturated clusters = categories n
     n > 12, or n > 7 and chain-like            -> UNSUPPORTED / continuous
+    n == 0 (no coloured pixel at all)          -> NON_CHART / no colour
     n < 2                                      -> UNSUPPORTED / too few colours
     n > 7                                      -> UNSUPPORTED / too many categories
     otherwise                                  -> SUPPORTED
@@ -31,7 +33,8 @@ import numpy as np
 from PIL import Image
 
 from .gate import features
-from .gate.clusters import Cluster, build_clusters, drop_blend_clusters, median_nearest_delta_e
+from .gate.clusters import (Cluster, build_clusters, drop_blend_clusters, median_nearest_delta_e,
+                            select_categories)
 from .gate.colour import quantise_index
 from .gate.config import GateConfig, ImageLimits
 from .gate.lightness import lightness_monotonicity
@@ -61,15 +64,18 @@ def detect_array(rgb: np.ndarray, cfg: GateConfig = GateConfig()) -> GateResult:
     if score < cfg.min_chart_score:
         return _finish(Reason.NOT_A_CHART, score, measured)
 
-    clusters = build_clusters(small, index, counts, cfg.min_cluster_share, cfg.link_delta_e)
-    clusters = drop_blend_clusters(clusters, cfg.blend_tolerance_rgb, cfg.blend_max_share_ratio)
-    categories = [c for c in clusters if c.chroma >= cfg.chroma_min]
+    clusters = build_clusters(small, index, counts, cfg.cluster_floor_share, cfg.link_delta_e)
+    clusters = drop_blend_clusters(clusters, cfg.blend_tolerance_rgb, cfg.detect_blend_max_share_ratio)
+    categories = select_categories(clusters, cfg.chroma_min, cfg.min_category_share,
+                                   cfg.min_category_fraction)
     n = len(categories)
     chain_like = median_nearest_delta_e(categories) < cfg.chain_nn_delta_e
 
     if n > cfg.continuous_max_clusters or (n > cfg.max_categories and chain_like):
         lightness = lightness_monotonicity(np.array([c.lab for c in categories]))
         return _finish(Reason.CONTINUOUS, score, measured, categories, len(clusters), lightness)
+    if n == 0:
+        return _finish(Reason.NO_COLOUR, score, measured, categories, len(clusters))
     if n < cfg.min_categories:
         return _finish(Reason.TOO_FEW_COLOURS, score, measured, categories, len(clusters))
     if n > cfg.max_categories:

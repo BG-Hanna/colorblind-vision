@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .gate.clusters import build_clusters, drop_blend_clusters
 from .gate.colour import quantise_index, rgb_to_lab
 from .cvd import ciede2000
 from .gate.clusters import Cluster, _connected_labels, build_clusters, drop_blend_clusters
@@ -142,6 +141,7 @@ def _validate_image(rgb: np.ndarray) -> np.ndarray:
 def extract_palette(
     rgb: np.ndarray,
     cfg: ExtractConfig = ExtractConfig(),
+    lossy: bool = False,
 ) -> Extraction:
     """
     Extract categorical colours and assign image pixels to them.
@@ -151,6 +151,12 @@ def extract_palette(
     background (the dominant colour on the image border) than to any
     category, so a light category colour cannot swallow the background.
     Categories closer than cfg.merge_delta_e (CIEDE2000) are merged into one.
+
+    lossy=True (JPEG input) turns off the chroma guard of the blend filter. On a lossless
+    image a tiny marker lying between an axis grey and white is a real category and the
+    guard keeps it (Oceania, share 0.00048). On a JPEG the same rule keeps compression
+    ghosts as extra categories (rainbow pie q50: 6 colours instead of 5), so neutral
+    clusters must stay free to absorb them.
     """
 
     _validate_config(cfg)
@@ -174,7 +180,7 @@ def extract_palette(
         clusters,
         gate.blend_tolerance_rgb,
         gate.blend_max_share_ratio,
-        gate.chroma_min,
+        None if lossy else gate.chroma_min,
     )
 
     categories = [
@@ -230,10 +236,10 @@ def extract_colours(
     """
     Compatibility wrapper for the integrated pipeline.
 
-    The image is already decoded as RGB, so its original file
-    format does not affect the extraction process.
+    The image is already decoded as RGB. Only the lossy/lossless distinction matters
+    (see extract_palette).
     """
-    return extract_palette(rgb)
+    return extract_palette(rgb, lossy=is_jpeg)
 
 def _merge_close(categories, max_de):
     """Merge categories whose colours are within max_de of each other."""

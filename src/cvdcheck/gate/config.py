@@ -45,13 +45,20 @@ class GateConfig:
     min_chart_score: float = 0.60
 
     # Colour clusters.
-    min_cluster_share: float = 0.002  # colours covering less than 0.2 % are ignored
+    cluster_floor_share: float = 0.0002  # histogram bins under 0.02 % are noise, never clustered
     link_delta_e: float = 3.0  # CIEDE2000 under which two colours are the same
     chroma_min: float = 12.0  # CIELAB chroma under which a colour is neutral
 
+    # Which clusters are categories (see gate/clusters.py: select_categories).
+    min_category_share: float = 0.0003  # absolute floor, share of the whole image
+    min_category_fraction: float = 0.02  # relative floor, share of the coloured area
+
     # Blend filter: anti-aliasing mixtures between two larger clusters.
     blend_tolerance_rgb: float = 12.0
-    blend_max_share_ratio: float = 0.5
+    blend_max_share_ratio: float = 0.5  # used by extract.py (do not change: validated there)
+    # The detector uses a looser ratio: at 0.8 a JPEG blend up to 80 % of a parent's size
+    # is dropped. Measured on the corpus: 0.5 -> 398/414, 0.8 -> 401/414.
+    detect_blend_max_share_ratio: float = 0.8
 
     # Category counting.
     min_categories: int = 2

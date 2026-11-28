@@ -26,6 +26,7 @@ LABEL_OF = {
     Reason.TOO_MANY_CATEGORIES: "CHART_UNSUPPORTED/too_many_categories",
     Reason.TOO_FEW_COLOURS: "CHART_UNSUPPORTED/too_few_colours",
     Reason.NOT_A_CHART: "NON_CHART",
+    Reason.NO_COLOUR: "NON_CHART",
 }
 REJECTED = "REJECTED_BY_VALIDATION"
 
