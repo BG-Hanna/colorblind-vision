@@ -11,7 +11,9 @@ Steps
 Stops early (later fields stay None) when:
     - the image is not a chart, or the chart is unsupported
     - extraction finds fewer than 2 or more than 7 colours
-    - score_before >= 80: already readable, nothing to recolour
+    - already readable: average >= 80 and no type below 50
+    - the proposed palette would not clearly help (gain < MIN_GAIN points):
+      for example a palette that is already Okabe-Ito
 
 Assumed from teammates (if their real signatures differ, change only the three
 _default_... adapters below):
@@ -26,13 +28,14 @@ recoloured_path, score_after, panel_path.
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 import numpy as np
 from PIL import Image
 from cvdcheck.palette import OKABE_ITO, propose_palette
-from cvdcheck.score import GOOD, score_palette
+from cvdcheck.score import GOOD, MARGINAL, score_palette
 
-MIN_CATEGORIES, MAX_CATEGORIES = 2, len(OKABE_ITO)      
+MIN_CATEGORIES, MAX_CATEGORIES = 2, len(OKABE_ITO)
+MIN_GAIN = 10      # recolour only if the proposal raises the average score by at least this much
 
 @dataclass
 class Report:
@@ -44,9 +47,10 @@ class Report:
     proposal: Any = None
     recoloured_path: Optional[str] = None
     panel_path: Optional[str] = None
+    palette_after: Any = None      # colours found again in the recoloured image
 
 # adapters
-def _default_detector():
+def _default_detector() -> Callable[..., Any]:
     try:
         from cvdcheck.chart_detector import detect_array
     except ImportError as e:
@@ -55,14 +59,14 @@ def _default_detector():
         ) from e
     return detect_array
 
-def _default_extractor():
+def _default_extractor() -> Callable[..., Any]:
     try:
         from cvdcheck.extract import extract_colours
     except ImportError as e:
         raise NotImplementedError(f"extract.extract_colours() does not exist yet (Hanna's module).") from e
     return extract_colours
 
-def _default_recolourer():
+def _default_recolourer() -> Callable[..., Any]:
     try:
         from cvdcheck.recolour import recolour
     except ImportError as e:
@@ -87,6 +91,22 @@ def _load_full_rgb(path):
 
 def _gate(verdict, reason=""):
     return SimpleNamespace(verdict=verdict, reason=reason)
+
+def _score_output(new_rgb, ex, fallback, T):
+    """Score what was really painted: the median colour, in the recoloured image,
+    of the pixels of each category. Falls back to the proposal's score if that fails."""
+    img = np.asarray(new_rgb, dtype=np.uint8)[..., :3]
+    labels = np.asarray(ex.labels)
+    if img.shape[:2] != labels.shape:
+        return fallback, None
+    pal = []
+    for i in range(ex.n):
+        mask = labels == i
+        if not mask.any():
+            return fallback, None
+        pal.append(np.median(img[mask], axis=0))
+    pal = np.rint(pal).clip(0, 255).astype(np.uint8)
+    return score_palette(pal, T), pal
 
 # run
 def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, recolourer=None,
@@ -127,11 +147,6 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
     report.extraction = ex
     palette = np.rint(np.asarray(ex.palette, dtype=np.float64)).clip(0, 255).astype(np.uint8)
     n = len(palette)
-    if getattr(ex, "n", None) is None:
-        try:
-            ex.n = n
-        except AttributeError:
-            pass
     if not MIN_CATEGORIES <= n <= MAX_CATEGORIES:
         why = "too few colours (need at least 2)" if n < MIN_CATEGORIES else \
               f"too many categories ({n}); at most {MAX_CATEGORIES} can be mapped to Okabe-Ito"
@@ -140,14 +155,19 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
 
     # score
     report.score_before = score_palette(palette, T)
-    if report.score_before.score >= GOOD:
-        return finish()                
+    worst_type = min(d["score"] for d in report.score_before.per_cvd.values())
+    if report.score_before.score >= GOOD and worst_type >= MARGINAL:
+        return finish()                # readable for every type: nothing to recolour
 
     # propose, recolour, score again
-    report.proposal = propose_palette(palette, T)
-    new_rgb = (recolourer or _default_recolourer())(rgb, ex, report.proposal.new_palette)
+    proposal = propose_palette(palette, T)
+    if proposal.score.score < report.score_before.score + MIN_GAIN:
+        return finish()                # recolouring would not clearly help: leave the chart alone
+    report.proposal = proposal
+    new_rgb = (recolourer or _default_recolourer())(rgb, ex, proposal.new_palette)
     out_img = out_dir / f"{path.stem}_recoloured.png"
     Image.fromarray(np.asarray(new_rgb, dtype=np.uint8)).save(out_img)
     report.recoloured_path = str(out_img)
-    report.score_after = report.proposal.score
+    report.score_after, report.palette_after = _score_output(
+    new_rgb, ex, fallback=proposal.score, T=T)
     return finish()
