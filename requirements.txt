@@ -1,13 +1,10 @@
 numpy
 pillow
-opencv-python
-scikit-learn
 scipy
-matplotlib
-pandas
-colorspacious
 scikit-image
+matplotlib
 streamlit
 pytest
+pandas
 seaborn
 plotly

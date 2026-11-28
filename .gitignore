@@ -6,3 +6,5 @@ venv/
 *.egg-info/
 results/demo_panels/
 results/cli/
+results/integration_batch/
+results/integration_test/
