@@ -9,12 +9,9 @@ HOW TO RUN  (project root, venv activated, after `pip install -e .`)
     streamlit run app.py
 
 TWO MODES (automatic)
-    - REAL  : an image is uploaded AND cvdcheck.pipeline.run exists
-              -> calls run(path, out_dir) and shows the real Report.
-    - DEMO  : no image uploaded, or the pipeline is not written yet
-              -> shows 4 example cases with FAKE data (viz.demo_report), clearly labelled,
-                 so a new user (or a teammate) can see what the app does.
-    Nothing to change here when the pipeline arrives: the REAL mode switches on by itself.
+    - REAL  : an image is uploaded -> calls pipeline.run(path, out_dir) and shows the real Report.
+    - DEMO  : nothing uploaded yet -> shows 4 example cases with FAKE data (viz.demo_report),
+              clearly labelled, so a new user can see what the app does.
 
 WHAT IT EXPECTS FROM THE REPORT  (same contract as viz.py, see its header)
     report.original_path, report.gate.verdict / .reason, report.extraction (.n, .palette optional),
@@ -24,17 +21,19 @@ WHAT IT EXPECTS FROM THE REPORT  (same contract as viz.py, see its header)
 
 NOTE: it reuses a few helpers from viz.py (colour simulation, labels, demo data).
 """
+import hashlib
 import tempfile
 from pathlib import Path
 
 import streamlit as st
 
+from cvdcheck.score import GOOD, MARGINAL
 from cvdcheck.viz import (CVD_TYPES, _DST_OKABE, _SRC_RG, _colour, _label, _load_rgb,
                           _simulate_image, _type_score, demo_report, make_panel)
 
 try:
-    from cvdcheck.pipeline import run          # Fairouz's pipeline (not written yet = demo mode)
-except ImportError:
+    from cvdcheck.pipeline import run
+except ImportError:                            # only if the package is not installed correctly
     run = None
 
 WORK = Path(tempfile.gettempdir()) / "cvdcheck_app"
@@ -85,7 +84,8 @@ if demo_mode:
 # ------------------------------------------------------------------ analysis
 def get_result():
     """Run (or fake) the analysis once per input; keep it in session_state."""
-    key = ("demo", demo_kind) if demo_mode else ("real", uploaded.name, uploaded.size)
+    # the content hash, not name + size: two different charts can share both
+    key = ("demo", demo_kind) if demo_mode else ("real", hashlib.md5(uploaded.getvalue()).hexdigest())
     if st.session_state.get("key") != key:
         if demo_mode:
             report = demo_report(demo_kind, out_dir=WORK)
@@ -166,9 +166,15 @@ elif after is not None:
     st.subheader("Recolouring suggested")
     st.write(f"{n} colour categories found. The current palette is hard to tell apart for some viewers."
              if n else "The current palette is hard to tell apart for some viewers.")
-else:
+elif before is not None and before.score >= GOOD and \
+        min(_type_score(before, cvd) for cvd in CVD_TYPES) >= MARGINAL:
     st.subheader("Already readable")
-    st.write("The palette works for all three types. No recolouring needed.")
+    st.write("The palette is readable for all three types. No recolouring needed.")
+else:
+    st.subheader("No clearly better palette")
+    st.write(getattr(report, "note", None)
+             or "The palette is not ideal, but the safer palette we can offer would not "
+                "improve it enough to be worth changing.")
 
 if before is not None:
     cols = st.columns(4)

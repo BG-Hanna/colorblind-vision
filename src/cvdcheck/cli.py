@@ -51,7 +51,8 @@ def print_report(report):
     print(f"{'Average':10}{_fmt(before):>8}{avg_after}")
     print(f"\nBefore: {_label(before.score)}" + (f"   After: {_label(after.score)}" if after is not None else ""))
     if after is None:
-        print("No recolouring was done (already readable, or not supported).")
+        print(getattr(report, "note", None)
+              or "No recolouring was done (already readable, or no clearly better palette).")
 
 
 def main(argv=None):
@@ -78,8 +79,8 @@ def main(argv=None):
         try:
             from cvdcheck.pipeline import run
         except ImportError:
-            print("pipeline.run() does not exist yet (pipeline.py is still a stub).\n"
-                  "Use --demo normal to test the output with fake data.")
+            print("pipeline.run() could not be imported: is the package installed "
+                  "(pip install -e .)?\nUse --demo normal to test the output with fake data.")
             return 1
         kwargs = {"force": True} if args.force and "force" in inspect.signature(run).parameters else {}
         if args.force and not kwargs:

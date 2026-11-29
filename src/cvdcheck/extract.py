@@ -33,6 +33,21 @@ from .gate.config import GateConfig
 BLEND_LINE_TOLERANCE = 15.0
 
 
+# Ghost clusters (lossless images): at high resolution the dark outline of a bar or the
+# anti-aliased border between two touching categories leaves tiny clusters such as
+# (0, 140, 102) = green mixed with black. A cluster is a ghost if it lies within
+# GHOST_TOLERANCE (RGB units) of the segment between ANY two other clusters (grey and black
+# included) and is at most GHOST_MAX_SHARE_RATIO times the size of the smaller of the two.
+# Measured on the corpus: PNG charts with the right colour count 171 -> 175 of 180
+# (all the dpi 200 failures), nothing else changes.
+# A mix of red and black is also what a dark-red marker looks like (Oceania, 0.00048 of the
+# image), and geometry cannot tell them apart. Size can: ghosts stay at the 0.0001 floor,
+# so only clusters under GHOST_MAX_SHARE are tested.
+GHOST_TOLERANCE = 12.0
+GHOST_MAX_SHARE_RATIO = 0.1
+GHOST_MAX_SHARE = 0.0003
+
+
 @dataclass(frozen=True)
 class ExtractConfig:
     """Configuration for categorical colour extraction."""
@@ -194,6 +209,9 @@ def extract_palette(rgb: np.ndarray, cfg: ExtractConfig = ExtractConfig(), lossy
 
     categories = [cluster for cluster in clusters if cluster.chroma >= gate.chroma_min]
     categories = _merge_close(categories, cfg.merge_delta_e)
+    if not lossy:
+        categories = _drop_ghost_clusters(categories, clusters, GHOST_TOLERANCE, GHOST_MAX_SHARE_RATIO,
+                                          GHOST_MAX_SHARE)
 
     # JPEG ringing can leave a background/line mix as a category, e.g. (233, 254, 233).
     keep = _drop_background_blends([c.rgb for c in categories], _background_rgb(image))
@@ -253,6 +271,35 @@ def _merge_close(categories, max_de):
             lab=(weights[:, None] * np.array([c.lab for c in members])).sum(axis=0) / total,
         ))
     return sorted(merged, key=lambda c: c.share, reverse=True)
+
+
+def _drop_ghost_clusters(categories, anchors, tolerance, max_share_ratio, max_share=1.0):
+    """Remove categories that are tiny mixes of two larger clusters (see GHOST_TOLERANCE).
+
+    Only clusters covering less than `max_share` of the image are candidates.
+    """
+    kept = []
+    for cluster in categories:
+        ghost = False
+        if cluster.share >= max_share:
+            kept.append(cluster)
+            continue
+        others = [a for a in anchors if a is not cluster]
+        for i, first in enumerate(others):
+            for second in others[i + 1:]:
+                direction = second.rgb - first.rgb
+                length_sq = float(direction @ direction)
+                if length_sq < 1e-9 or cluster.share > max_share_ratio * min(first.share, second.share):
+                    continue
+                t = float((cluster.rgb - first.rgb) @ direction) / length_sq
+                if 0.03 < t < 0.97 and np.linalg.norm(first.rgb + t * direction - cluster.rgb) <= tolerance:
+                    ghost = True
+                    break
+            if ghost:
+                break
+        if not ghost:
+            kept.append(cluster)
+    return kept
 
 
 def _background_rgb(image: np.ndarray) -> np.ndarray:

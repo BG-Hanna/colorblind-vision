@@ -14,6 +14,7 @@ Stops early (later fields stay None) when:
     - already readable: average >= 80 and no type below 50
     - the proposed palette would not clearly help (gain < MIN_GAIN points):
       for example a palette that is already Okabe-Ito
+    - the repainted chart scores no better than the original (safety net, see report.note)
 
 Assumed from teammates (if their real signatures differ, change only the three
 _default_... adapters below):
@@ -48,6 +49,7 @@ class Report:
     recoloured_path: Optional[str] = None
     panel_path: Optional[str] = None
     palette_after: Any = None      # colours found again in the recoloured image
+    note: Optional[str] = None     # why a recolouring was dropped, if it was
 
 # adapters
 def _default_detector() -> Callable[..., Any]:
@@ -169,5 +171,16 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
     Image.fromarray(np.asarray(new_rgb, dtype=np.uint8)).save(out_img)
     report.recoloured_path = str(out_img)
     report.score_after, report.palette_after = _score_output(
-    new_rgb, ex, fallback=proposal.score, T=T)
+        new_rgb, ex, fallback=proposal.score, T=T)
+
+    # Safety net: the score of what was really painted must not be lower than before.
+    # (Seen on a JPEG scatter plot where the extractor labelled a ghost colour: 39.6 -> 23.4.)
+    # Then the original is kept and nothing is offered.
+    if report.score_after.score <= report.score_before.score:
+        report.note = (f"Recolouring dropped: the repainted chart scored "
+                       f"{report.score_after.score:.0f}, not better than the original "
+                       f"({report.score_before.score:.0f}).")
+        report.recoloured_path = None
+        report.score_after = report.palette_after = report.proposal = None
+        out_img.unlink(missing_ok=True)
     return finish()
