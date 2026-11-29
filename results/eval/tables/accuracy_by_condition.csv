@@ -1,0 +1,5 @@
+condition,n,gate_acc,final_acc,crashes
+JPG q75,30,60.0,53.3,0
+PNG transparent,30,100.0,100.0,0
+PNG white,40,100.0,100.0,0
+non-chart image,4,100.0,100.0,0

@@ -1,0 +1,3 @@
+# Streamlit theme for app.py: a blue accent (the default red is a poor choice for a colour-blind tool).
+[theme]
+primaryColor = "#0072B2"
