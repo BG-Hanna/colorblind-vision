@@ -1,4 +1,3 @@
-"""Tests for the image statistics (cvdcheck.gate.features)."""
 
 import numpy as np
 

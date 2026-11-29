@@ -1,20 +1,3 @@
-"""Colour extraction: find the categorical colours of a chart and assign every pixel. Owner: Hanna
-
-Input : (H, W, 3) uint8 RGB, already validated (transparency composited on white).
-
-Output: Extraction
-    palette  (N, 3)  category colours, largest first
-    shares   (N,)    fraction of the image covered by each category
-    labels   (H, W)  category index of each pixel, -1 if it belongs to no category
-    weights  (H, W)  how much of its category a pixel contains, from 0 to 1:
-                     1 for category pixels, a fraction for anti-aliased edges that
-                     mix the background with one category, 0 for everything else.
-
-Why weights: an edge pixel is a mix of background and category. Shifting it by the
-full category shift turns the background into a tinted halo; not shifting it leaves
-the old colour as a ring. Shifting it by its category fraction keeps the edge smooth.
-"""
-
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -26,23 +9,10 @@ from .gate.colour import quantise_index, rgb_to_lab
 from .gate.config import GateConfig
 
 
-# A category lying within this distance (RGB, 0-255 units) of the straight line from the
-# background to another category is a background/line mix, not a series colour.
-# Measured on the ground-truth palettes: the false blend has residual 8.5, while the closest
-# real colour is at 27.0. 15 sits between the two.
+
 BLEND_LINE_TOLERANCE = 15.0
 
 
-# Ghost clusters (lossless images): at high resolution the dark outline of a bar or the
-# anti-aliased border between two touching categories leaves tiny clusters such as
-# (0, 140, 102) = green mixed with black. A cluster is a ghost if it lies within
-# GHOST_TOLERANCE (RGB units) of the segment between ANY two other clusters (grey and black
-# included) and is at most GHOST_MAX_SHARE_RATIO times the size of the smaller of the two.
-# Measured on the corpus: PNG charts with the right colour count 171 -> 175 of 180
-# (all the dpi 200 failures), nothing else changes.
-# A mix of red and black is also what a dark-red marker looks like (Oceania, 0.00048 of the
-# image), and geometry cannot tell them apart. Size can: ghosts stay at the 0.0001 floor,
-# so only clusters under GHOST_MAX_SHARE are tested.
 GHOST_TOLERANCE = 12.0
 GHOST_MAX_SHARE_RATIO = 0.1
 GHOST_MAX_SHARE = 0.0003

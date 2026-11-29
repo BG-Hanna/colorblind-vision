@@ -1,47 +1,3 @@
-"""viz.py - make_panel(report): draws the before/after picture.   Owner: Sarah
-
-WHAT IT IS FOR
-    The pipeline produces numbers (scores, palettes). Nobody can judge a colour
-    problem from numbers, so make_panel(report) turns one `Report` into ONE PNG:
-
-        row 1  BEFORE : the original chart + what a protan / deutan / tritan
-                        person sees (3 simulated views), one score under each
-                        view and the average score under the original
-        row 2  AFTER  : the same for the recoloured chart
-
-    It only DRAWS. It never computes a score or a palette itself: it reads what
-    the other modules already put in the report.
-
-WHO CALLS IT, AND WHERE
-    - pipeline.run()  (Fairouz): at the very end, once the report is complete:
-          report.panel_path = make_panel(report)
-    - cli.py          (Sarah) : prints the scores and shows where the panel was saved
-    - app.py          (Sarah) : displays the panel in the Streamlit dashboard
-    - evaluation/run_all.py (Sarah): one panel per corpus image
-    - slides / report: the best panels are the demo figures
-    Khaoula / Hanna: you do NOT need to call it. Just fill your part of the Report.
-
-WHAT IT READS FROM THE REPORT  (plain attribute access)
-    report.original_path          path of the input image     <- Fairouz: please add this field
-    report.gate.verdict           "NON_CHART" | "CHART_UNSUPPORTED" | "CHART_SUPPORTED"
-    report.gate.reason            str, shown when not supported
-    report.extraction.n           number of categories found (optional, shown in the header)
-    report.score_before           ScoreResult or None   (.score, .per_cvd{"protan"|"deutan"|"tritan": {"score": ..}})
-    report.score_after            ScoreResult or None
-    report.recoloured_path        path of the recoloured image or None
-    report.panel_path             where to save the PNG
-    Scores are expected on a 0-100 scale (per type AND average).
-    Fields that do not apply (rejected / unsupported / already good) are None: that is handled.
-
-COLOUR-BLIND SIMULATION
-    Uses cvdcheck.cvd.simulate(palette_Kx3_uint8, "protan"|"deutan"|"tritan") (Fairouz) as soon as it
-    exists, applied to every pixel. Until then a temporary fallback is used (Machado 2009 matrices),
-    so the panel can already be tested. The fallback is removed automatically once simulate() exists.
-
-TRY IT NOW (fake data, no other module needed)
-    pip install -e .
-    python -m cvdcheck.viz          -> results/demo_panels/*.png   (needs data/corpus, see evaluation/generate_corpus.py)
-"""
 import warnings
 from pathlib import Path
 from types import SimpleNamespace
@@ -58,8 +14,6 @@ except ImportError:
 CVD_TYPES = ("protan", "deutan", "tritan")
 CVD_TITLES = {"protan": "Protanopia (no red)", "deutan": "Deuteranopia (no green)",
               "tritan": "Tritanopia (no blue)"}
-# Okabe-Ito colours (colour-blind safe: this tool must not use a red/green scale itself).
-# The word (good / marginal / poor) is always printed too, so colour is never the only signal.
 GOOD, MARGINAL, POOR = "#009E73", "#E69F00", "#D55E00"
 MAX_WIDTH = 600                         # images are shrunk before simulation (speed)
 

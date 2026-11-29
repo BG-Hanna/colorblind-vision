@@ -1,32 +1,3 @@
-"""run_all.py - evaluates the whole pipeline on the corpus.   Owner: Sarah
-
-WHAT IT DOES
-    Runs pipeline.run() on every image of data/corpus/ (400) and data/non_charts/ (14),
-    compares the results with data/corpus/ground_truth.json and prints the accuracy.
-    These tables and figures are what the report and the slides use.
-
-RUN (project root, venv activated, after `pip install -e .`)
-    python evaluation/run_all.py            # everything (a few minutes)
-    python evaluation/run_all.py --quick    # every 4th image (about a minute)
-    python evaluation/run_all.py --panels   # also save a before/after panel per image
-    python evaluation/run_all.py --workers 4   # use 4 processes (default: up to 4)
-
-OUTPUT  (results/eval/)
-    summary.md        headline numbers + tables, readable as is
-    per_image.csv     one row per image (verdicts, scores, extraction error, ...)
-    tables/*.csv      one csv per table
-    figures/*.png     confusion matrix, accuracy per condition, scores before/after
-
-WHAT IS MEASURED
-    1. Gate         : is the image a chart? 3 classes (not a chart / unsupported / supported).
-                      Flat non-charts (logos, text) may be called 'unsupported' instead of 'not a chart':
-                      harmless, so the line that matters is 'non-charts accepted as charts'.
-    2. Pipeline     : final verdict, by condition (PNG, transparent PNG, JPG quality 95/75/50)
-    3. Extraction   : right number of colours? distance (CIEDE2000) to the true colours
-    4. Score        : does it rank bad palettes below good ones? same score from true colours?
-    5. Recolouring  : re-extract the repainted image, re-score it: is it really more readable?
-    6. Threshold T  : how the score changes with T = 10, 15, 20
-"""
 import argparse
 import json
 import os

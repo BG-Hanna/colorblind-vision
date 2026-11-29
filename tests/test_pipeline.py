@@ -1,4 +1,3 @@
-"""Regression test: a failed colour extraction must give an UNSUPPORTED report, not an exception."""
 from types import SimpleNamespace
 
 import numpy as np

@@ -1,17 +1,3 @@
-"""Recolouring: paint the categories of a chart with a new palette. Owner: Hanna
-
-The palette is chosen elsewhere (palette.propose_palette, Fairouz) and passed in,
-in the same order as the extracted categories. This module only applies it:
-
-  1. shift      each category moves in CIELAB from its old colour to its new one
-  2. paint      each labelled pixel moves by  weight * shift, where weight is 1 for a
-                category pixel and a fraction for an anti-aliased edge (see extract.py)
-  3. keep       unlabelled pixels (background, text, axes) are copied unchanged
-
-Working in CIELAB keeps the lightness and texture of each category: a darker edge stays
-darker than its bar after recolouring.
-"""
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -35,10 +21,6 @@ class RecolourResult:
 
 
 def palette_separation(palette) -> float:
-    """Smallest CIEDE2000 distance between two colours, over normal vision and the three CVD views.
-
-    Higher is better. Returns inf for a palette with fewer than two colours.
-    """
     palette = as_rgb(palette)
     if len(palette) < 2:
         return float("inf")
@@ -49,10 +31,6 @@ def palette_separation(palette) -> float:
 
 
 def recolour(rgb, extraction, new_palette, alpha=None) -> RecolourResult:
-    """Repaint the labelled pixels of `rgb` with `new_palette`.
-
-    new_palette[i] replaces the i-th extracted category. `alpha` (H, W) uint8 is kept if given.
-    """
     image = _validate_image(rgb)
     original = as_rgb(extraction.palette)
     new = as_rgb(new_palette)
@@ -77,10 +55,6 @@ def recolour(rgb, extraction, new_palette, alpha=None) -> RecolourResult:
 
     out = image.copy()
     if background is not None:
-        # Category pixels: shift in CIELAB (keeps lightness and texture).
-        # Edge pixels: they are a mix of background and category, so they are re-mixed
-        # with the NEW colour in the same proportion. This keeps them on the line
-        # between background and new colour, so no off-palette halo can appear.
         full = mask & (weights >= 1.0)
         edge = mask & (weights < 1.0)
         lab = rgb_to_lab(image)
@@ -126,7 +100,6 @@ def _validate_labels(labels, shape, n_categories) -> np.ndarray:
 
 
 def _weights(extraction, labels) -> np.ndarray:
-    """Per-pixel paint strength. Without weights (older extractions) labelled pixels count fully."""
     weights = getattr(extraction, "weights", None)
     if weights is None:
         return (labels >= 0).astype(np.float64)

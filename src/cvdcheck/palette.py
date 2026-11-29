@@ -1,18 +1,3 @@
-"""palette.py  Owner: Fairouz
-
-Given the K colours of a chart (K = 2..7), choose K safer colours from Okabe-Ito
-and decide which new colour replaces which old one.
-
-    1. Subset: try every group of K colours, keep the best score
-       (ties: biggest worst-pair difference, then biggest average difference).
-    2. Match: try every ordering, keep the one that changes the old colours
-       least (so red stays warm, blue stays blue). This never changes the score.
-
-Black is excluded by default, because it clashes with text and axes.
-
-Returns Proposal: .new_palette (Kx3, new_palette[i] replaces palette[i]),
-.names, .hex, .score.
-"""
 from dataclasses import dataclass
 from itertools import combinations, permutations
 import numpy as np

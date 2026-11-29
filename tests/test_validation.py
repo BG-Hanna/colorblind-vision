@@ -1,5 +1,3 @@
-"""Tests for the PNG/JPEG validation (cvdcheck.gate.validation)."""
-
 import io
 
 import numpy as np

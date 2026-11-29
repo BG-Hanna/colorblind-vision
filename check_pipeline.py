@@ -1,14 +1,3 @@
-"""check_pipeline.py - quick end-to-end sanity check of the whole pipeline.
-
-Run from the project root after `pip install -e .`:
-    python check_pipeline.py
-
-It runs pipeline.run() on a few images whose result is known (the cases of the
-status note) and prints one line per image. It exits with code 1 if one of them
-changed, so it can be run after every change to extract.py, gate/ or pipeline.py.
-Always load images with pipeline._load_full_rgb (keeps transparency on white);
-a plain .convert("RGB") drops the alpha channel and gives wrong diagnoses.
-"""
 import sys
 import tempfile
 from pathlib import Path
@@ -24,8 +13,7 @@ CASES = [
     ("data/corpus/png/mpl_bar_okabe_ito_dpi100.png", 5, False),         # already good: left alone
     ("data/corpus/jpg/mpl_bar_okabe_ito_dpi100_q75.jpg", 5, False),
 ]
-# Open problem (extract.py, JPEG ghosts): the status note expected 5 categories and no
-# recolouring here, the code finds 6. Printed for information, never fails the check.
+
 KNOWN_OPEN = ["data/corpus/jpg/sns_pie_rainbow_jet_dpi100_q50.jpg"]
 
 

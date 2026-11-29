@@ -1,30 +1,3 @@
-"""Chart detector: decides whether a figure can be recoloured, and says why not.
-
-Public API (what the rest of the app imports):
-    detect(path)          -> GateResult      validates the file, then classifies it
-    detect_array(rgb)     -> GateResult      classifies an already decoded RGB array
-
-Decision cascade (each step can stop early):
-
-    validate file            gate/validation.py   -> InvalidImageError (raised, not a verdict)
-    core features F1-F3      gate/features.py
-    chart score too low      -> NON_CHART
-    colour clusters          gate/clusters.py
-    blend filter             gate/clusters.py
-    category selection       gate/clusters.py (chroma, absolute and relative share)
-    count saturated clusters = categories n
-    n > 12, or n > 7 and chain-like            -> UNSUPPORTED / continuous
-    n == 0 (no coloured pixel at all)          -> NON_CHART / no colour
-    n < 2                                      -> UNSUPPORTED / too few colours
-    n > 7                                      -> UNSUPPORTED / too many categories
-    otherwise                                  -> SUPPORTED
-
-Only SUPPORTED figures go on to scoring and recolouring.
-
-Run from the command line:
-    python -m cvdcheck.chart_detector figure.png [--json]
-"""
-
 import argparse
 import json
 import sys
@@ -46,7 +19,6 @@ __all__ = ["detect", "detect_array", "GateResult", "InvalidImageError"]
 
 
 def detect(path, cfg: GateConfig = GateConfig(), limits: ImageLimits = ImageLimits()) -> GateResult:
-    """Validate and classify an image from a path or an RGB array."""
     if isinstance(path, np.ndarray):
         return detect_array(path, cfg)
 
@@ -72,11 +44,6 @@ def detect_array(rgb: np.ndarray, cfg: GateConfig = GateConfig()) -> GateResult:
     n = len(categories)
     chain_like = median_nearest_delta_e(categories) < cfg.chain_nn_delta_e
 
-    # Too many categories that look like a chain: either a continuous colour scale, or
-    # compression noise (a JPEG scatter plot whose orange markers split into three
-    # near-identical oranges). Clean up like the extractor does (merge colours closer than
-    # CIEDE2000 5, drop mixes of background and a category) and look again. A real colour
-    # scale has steps farther apart than that: it stays above the limit and is still refused.
     if cfg.max_categories < n <= cfg.continuous_max_clusters and chain_like:
         cleaned = _merge_close(categories, cfg.merge_delta_e)
         keep = _drop_background_blends([c.rgb for c in cleaned], _background_rgb(small))

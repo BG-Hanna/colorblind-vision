@@ -1,5 +1,3 @@
-"""Tests for the lightness monotonicity check (cvdcheck.gate.lightness)."""
-
 import numpy as np
 
 from cvdcheck.gate.lightness import lightness_monotonicity

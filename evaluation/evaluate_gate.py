@@ -1,13 +1,3 @@
-"""Evaluate the chart detector on the labelled corpus (owner: khaoula).
-
-Runs detect() on every image of data/corpus/ground_truth.json and on every PNG
-of data/non_charts/, prints accuracy, a confusion matrix and the most frequent
-errors, and writes one record per image to a JSON file.
-
-Usage (project root, package installed or PYTHONPATH=src):
-    python evaluation/evaluate_gate.py --data data --out results/gate.json
-"""
-
 import argparse
 import json
 import time
