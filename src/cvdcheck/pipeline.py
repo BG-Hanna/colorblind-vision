@@ -33,7 +33,7 @@ from typing import Any, Callable, Optional
 import numpy as np
 from PIL import Image
 from cvdcheck.palette import OKABE_ITO, propose_palette
-from cvdcheck.score import GOOD, MARGINAL, score_palette
+from cvdcheck.score import is_readable, score_palette
 
 MIN_CATEGORIES, MAX_CATEGORIES = 2, len(OKABE_ITO)
 MIN_GAIN = 10      # recolour only if the proposal raises the average score by at least this much
@@ -157,8 +157,7 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
 
     # score
     report.score_before = score_palette(palette, T)
-    worst_type = min(d["score"] for d in report.score_before.per_cvd.values())
-    if report.score_before.score >= GOOD and worst_type >= MARGINAL:
+    if is_readable(report.score_before):
         return finish()                # readable for every type: nothing to recolour
 
     # propose, recolour, score again

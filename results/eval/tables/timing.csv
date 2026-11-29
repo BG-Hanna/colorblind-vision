@@ -1,0 +1,7 @@
+condition,mean_seconds
+JPG q50,1.03
+JPG q75,1.01
+JPG q95,0.96
+PNG transparent,1.07
+PNG white,2.0
+non-chart image,0.14
