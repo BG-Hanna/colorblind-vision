@@ -1,0 +1,7 @@
+chart_type,n,final_acc
+bar,48,100.0
+heatmap,12,100.0
+line,48,100.0
+pie,36,100.0
+scatter,40,100.0
+stacked_bar,36,100.0

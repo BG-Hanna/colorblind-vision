@@ -4,7 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from cvdcheck.score import GOOD, MARGINAL
+from cvdcheck.score import is_readable
 from cvdcheck.viz import (CVD_TYPES, _DST_OKABE, _SRC_RG, _colour, _label, _load_rgb,
                           _simulate_image, _type_score, demo_report, make_panel)
 
@@ -143,8 +143,7 @@ elif after is not None:
     st.subheader("Recolouring suggested")
     st.write(f"{n} colour categories found. The current palette is hard to tell apart for some viewers."
              if n else "The current palette is hard to tell apart for some viewers.")
-elif before is not None and before.score >= GOOD and \
-        min(_type_score(before, cvd) for cvd in CVD_TYPES) >= MARGINAL:
+elif before is not None and is_readable(before):
     st.subheader("Already readable")
     st.write("The palette is readable for all three types. No recolouring needed.")
 else:

@@ -1,0 +1,7 @@
+palette_name,expected_quality,n,score_true,score_found
+pastel,bad,20,30.3,29.2
+tab10,mixed,20,40.2,40.2
+red_green,bad,20,53.8,54.2
+okabe_ito,good,20,85.7,83.1
+rainbow_jet,mixed,20,87.9,88.3
+viridis,good,20,90.2,90.0

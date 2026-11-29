@@ -1,0 +1,6 @@
+condition,n,k_correct,mean_matched_dE
+JPG q50,51,25.5,6.21
+JPG q75,52,46.2,3.41
+JPG q95,52,55.8,2.32
+PNG transparent,60,100.0,0.19
+PNG white,120,97.5,0.11
