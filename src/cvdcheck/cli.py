@@ -1,22 +1,3 @@
-"""cli.py - command-line tool for the CVD checker.   Owner: Sarah
-
-WHAT IT IS FOR
-    Run the whole pipeline on one image from the terminal, print the scores
-    (one per colour-blindness type + the average) and save the before/after panel.
-    It is a thin wrapper: all the real work is done by pipeline.run() (Fairouz)
-    and viz.make_panel() (Sarah).
-
-USAGE  (from the project root, venv activated, after `pip install -e .`)
-    python -m cvdcheck.cli data/corpus/png/mpl_line_red_green_dpi100.png
-    python -m cvdcheck.cli my_chart.png --out results/my_run --force
-    python -m cvdcheck.cli --demo normal      # fake data, works before the pipeline exists
-                                              # (normal | good | unsupported | rejected)
-
-OPTIONS
-    --out DIR     where the recoloured image and the panel are saved (default: results/cli)
-    --force       skip the "is it a chart?" gate (only if pipeline.run() supports force=...)
-    --demo KIND   use viz.demo_report(KIND): FAKE scores, for testing the output format
-"""
 import argparse
 import inspect
 import sys

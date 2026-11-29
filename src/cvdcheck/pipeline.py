@@ -1,31 +1,3 @@
-"""pipeline.py: runs the whole analysis on one image.   Owner: Fairouz
-
-Steps
-    1. gate       is it a chart?                 (chart_detector, Khaoula)
-    2. extract    find the category colours      (extract, Hanna)
-    3. score      how readable are they?         (score, Fairouz)
-    4. propose    pick safer colours             (palette, Fairouz)
-    5. recolour   redraw the chart               (recolour, Hanna)
-    6. panel      draw before/after picture      (viz, Sarah)
-
-Stops early (later fields stay None) when:
-    - the image is not a chart, or the chart is unsupported
-    - extraction finds fewer than 2 or more than 7 colours
-    - already readable: average >= 80 and no type below 50
-    - the proposed palette would not clearly help (gain < MIN_GAIN points):
-      for example a palette that is already Okabe-Ito
-    - the repainted chart scores no better than the original (safety net, see report.note)
-
-Assumed from teammates (if their real signatures differ, change only the three
-_default_... adapters below):
-    detect(rgb)                          -> .verdict, .reason
-    extract_colours(rgb, is_jpeg)        -> .palette (Kx3)
-    recolour(rgb, extraction, new_pal)   -> HxWx3 uint8 image
-    rgb = full-size HxWx3 uint8 image, transparency on white.
-
-Returns a Report: original_path, gate, extraction, score_before, proposal,
-recoloured_path, score_after, panel_path.
-"""
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -113,11 +85,6 @@ def _score_output(new_rgb, ex, fallback, T):
 # run
 def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, recolourer=None,
         make_panel=True):
-    """Run the whole analysis on one image; returns a Report.
-
-    force=True skips the "is it a chart?" gate (cli --force).
-    detector / extractor / recolourer can be injected (tests, or while a module is not ready).
-    """
     path, out_dir = Path(path), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     if not path.exists():
@@ -173,9 +140,6 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
     report.score_after, report.palette_after = _score_output(
         new_rgb, ex, fallback=proposal.score, T=T)
 
-    # Safety net: the score of what was really painted must not be lower than before.
-    # (Seen on a JPEG scatter plot where the extractor labelled a ghost colour: 39.6 -> 23.4.)
-    # Then the original is kept and nothing is offered.
     if report.score_after.score <= report.score_before.score:
         report.note = (f"Recolouring dropped: the repainted chart scored "
                        f"{report.score_after.score:.0f}, not better than the original "

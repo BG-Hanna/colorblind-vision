@@ -1,20 +1,3 @@
-"""score.py: a 0-100 score per colour-blindness type, plus the average.   Owner: Fairouz
-
-A palette is only as readable as its worst pair of colours. For each type:
-    1. simulate the palette as that type sees it     (cvd.simulate)
-    2. measure every pair with CIEDE2000             (cvd.pairwise_de)
-    3. take the smallest difference, min_de          (the worst pair)
-    4. score = 100 * min(min_de / T, 1)
-
-T is the difference that counts as "clearly different" (default 15).
-Bigger T = stricter = lower scores. Final score = mean of the three types.
-
-Labels: "good" >= 80, "marginal" >= 50, else "poor".
-These cut-offs must match _label in viz.py.
-
-Returns ScoreResult: .score, .label, .T, and
-    .per_cvd[type] = {"score", "min_de", "mean_de", "worst_pair": (i, j)}
-"""
 from dataclasses import dataclass, field
 import numpy as np
 from cvdcheck.cvd import CVD_TYPES, as_rgb, pairwise_de

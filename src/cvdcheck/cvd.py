@@ -1,15 +1,3 @@
-"""cvd.py - colour-blindness simulation and colour differences.   Owner: Fairouz
-
-    as_rgb(palette)             colours or "#RRGGBB" strings -> Kx3 uint8 array
-    simulate(palette, cvd)      colours as seen with "protan" | "deutan" | "tritan"
-    rgb_to_lab(rgb)             sRGB -> Lab (distance in Lab matches what the eye sees)
-    ciede2000(lab1, lab2)       difference between Lab colours
-    pairwise_de(palette, cvd)   KxK table of differences (cvd optional)
-
-Simulation: Machado et al. (2009), severity 1.0. http://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html
-Colour difference: Sharma et al. (2005).
-                   CIEDE2000 scale: about 2 is barely visible, 15 or more is clearly different.
-"""
 import numpy as np
 
 CVD_TYPES = ("protan", "deutan", "tritan")
@@ -29,7 +17,6 @@ MATRICES = {
 
 # helpers
 def as_rgb(palette):
-    """Kx3 uint8 array from an array-like of colours or a list of '#RRGGBB' strings."""
     if isinstance(palette, str):
         palette = [palette]
     if len(palette) and isinstance(palette[0], str):
