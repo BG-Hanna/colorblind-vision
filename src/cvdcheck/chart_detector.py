@@ -32,6 +32,7 @@ import sys
 import numpy as np
 from PIL import Image
 
+from .extract import _background_rgb, _drop_background_blends, _merge_close
 from .gate import features
 from .gate.clusters import (Cluster, build_clusters, drop_blend_clusters, median_nearest_delta_e,
                             select_categories)
@@ -70,6 +71,19 @@ def detect_array(rgb: np.ndarray, cfg: GateConfig = GateConfig()) -> GateResult:
                                    cfg.min_category_fraction)
     n = len(categories)
     chain_like = median_nearest_delta_e(categories) < cfg.chain_nn_delta_e
+
+    # Too many categories that look like a chain: either a continuous colour scale, or
+    # compression noise (a JPEG scatter plot whose orange markers split into three
+    # near-identical oranges). Clean up like the extractor does (merge colours closer than
+    # CIEDE2000 5, drop mixes of background and a category) and look again. A real colour
+    # scale has steps farther apart than that: it stays above the limit and is still refused.
+    if cfg.max_categories < n <= cfg.continuous_max_clusters and chain_like:
+        cleaned = _merge_close(categories, cfg.merge_delta_e)
+        keep = _drop_background_blends([c.rgb for c in cleaned], _background_rgb(small))
+        cleaned = [c for c, k in zip(cleaned, keep) if k]
+        if cfg.min_categories <= len(cleaned) <= cfg.max_categories:
+            categories, n = cleaned, len(cleaned)
+            chain_like = median_nearest_delta_e(categories) < cfg.chain_nn_delta_e
 
     if n > cfg.continuous_max_clusters or (n > cfg.max_categories and chain_like):
         lightness = lightness_monotonicity(np.array([c.lab for c in categories]))

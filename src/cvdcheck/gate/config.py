@@ -53,6 +53,8 @@ class GateConfig:
     min_category_share: float = 0.0003  # absolute floor, share of the whole image
     min_category_fraction: float = 0.02  # relative floor, share of the coloured area
 
+    merge_delta_e: float = 5.0  # CIEDE2000: clusters closer than this are one colour (as in extract.py)
+
     # Blend filter: anti-aliasing mixtures between two larger clusters.
     blend_tolerance_rgb: float = 12.0
     blend_max_share_ratio: float = 0.5  # used by extract.py (do not change: validated there)

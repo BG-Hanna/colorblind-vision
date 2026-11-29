@@ -1,7 +1,0 @@
-chart_type,n,final_acc
-bar,16,100.0
-heatmap,2,100.0
-line,16,100.0
-pie,12,100.0
-scatter,12,100.0
-stacked_bar,12,100.0

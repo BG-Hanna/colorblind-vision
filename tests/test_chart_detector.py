@@ -113,3 +113,17 @@ def test_text_on_white_is_not_a_chart():
     result = detect_array(figure)
     assert result.detail is Reason.NO_COLOUR and result.verdict is Verdict.NON_CHART
     assert "No coloured" in result.reason
+
+
+def test_jpeg_noise_that_splits_one_colour_is_not_a_continuous_scale():
+    # Regression: a JPEG scatter plot with 5 real colours whose orange split into three
+    # near-identical oranges was refused as a "continuous colourmap" (2 corpus images).
+    oranges = [(230, 159, 0), (231, 154, 2), (230, 164, 3), (229, 160, 4)]
+    figure = bar_chart([*oranges, *OKABE_ITO[1:5]])
+    with_merge = detect_array(figure)
+    assert with_merge.supported, with_merge.reason
+    assert len(with_merge.categories) <= 7
+
+
+def test_real_colour_scale_is_still_refused_after_cleaning():
+    assert detect_array(colourbar_heatmap()).detail is Reason.CONTINUOUS

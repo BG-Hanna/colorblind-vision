@@ -38,8 +38,19 @@ To rebuild the evaluation corpus: `python evaluation/generate_corpus.py` (see `d
 | `tests/` | pytest suite | everyone |
 | `results/`, `report/`, `slides/` | outputs, report, presentation | |
 
+## Results (corpus of 414 images, `python evaluation/run_all.py`)
+| Measure | Result |
+|---|---|
+| Chart gate (3 classes) | 411/414 = 99.3 % (all 360 supported charts, all 40 unsupported ones) |
+| Final verdict | 93.2 % overall: PNG 98.7 %, JPG 86.1 % |
+| Right number of colours extracted | PNG 97.5-100 %, JPG q95 56 %, q75 46 %, q50 26 % |
+| Score ranks bad palettes below good ones | 98.8 % of 80 pairs |
+| Recoloured charts that become "good" (>= 80) | 54 % (mean score 41 -> 86); the safety net never lets a chart get worse |
+
 ## Known limits
 - Only categorical charts with 2 to 7 flat colours. Heatmaps, continuous colour scales, photos and single-colour charts are reported as unsupported or not a chart. A greyscale figure (no coloured pixel at all) is reported as "no coloured categories".
-- Chart gate, measured on our corpus (`python evaluation/evaluate_gate.py`): 409 of 414 images correct (98.8 %): 220/220 PNG, 178/180 JPG, 11/14 non-charts. Remaining errors: two JPG q75 scatter charts called "continuous" (compression noise), a flat cartoon and a flat logo accepted as charts (flat colours look like a chart to any pixel statistic), and a gradient called "continuous" instead of "not a chart".
-- JPG is still the weak point of the colour *extraction* (not of the gate): thin lines and small markers are blurred by compression, so `extract.py` finds the right number of colours on far fewer JPG line/scatter charts than on PNG. Prefer PNG exports.
+- Gate errors left: a flat cartoon and a flat logo are accepted as charts (flat colours look like a chart to any pixel statistic) and a gradient is called "continuous" instead of "not a chart".
+- JPG is the weak point of the colour *extraction*: compression blurs thin lines and small markers and adds ghost colours, so the colour count is right on only 26-56 % of JPG charts (PNG: 97-100 %). When the count is wrong the chart is refused or recoloured with an imperfect palette. Prefer PNG exports.
+- Tritanopia: Okabe-Ito was designed for protanopia and deuteranopia. With 5 colours the best palette scores 100/100/80 (protan/deutan/tritan); we keep it because tritanopia is very rare (below 0.01 %). Choosing the palette by its worst type instead gives 82/100/93.
 - Simulation is for full dichromacy (severity 1.0), the worst case.
+- The thresholds were tuned on this same corpus, so the figures above are slightly optimistic for unseen charts.

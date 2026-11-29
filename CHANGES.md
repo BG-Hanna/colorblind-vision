@@ -1,16 +1,16 @@
-# Corrections de Khaoula (gate) — à copier par-dessus le projet
+# Changes, 29 Nov (audit of the whole project)
 
-Précision du gate : 337/414 (81,4 %) -> 409/414 (98,8 %). Tests : 60 -> 72, tous verts.
+Gate 98.8 % -> 99.3 %, final verdict 92.0 % -> 93.2 %, PNG colour count 94.9 % -> 97.5 %. Tests: 79 -> 85.
 
-| Fichier | Changement |
+| File | Change |
 |---|---|
-| src/cvdcheck/gate/clusters.py | nouvelle `select_categories` (seuil relatif à la surface colorée) ; `drop_blend_clusters` garde `chroma_min` en option (None par défaut) |
-| src/cvdcheck/gate/config.py | `min_cluster_share` remplacé par `cluster_floor_share`, `min_category_share`, `min_category_fraction`, `detect_blend_max_share_ratio` |
-| src/cvdcheck/gate/types.py | nouvelle raison `NO_COLOUR` (verdict NON_CHART) |
-| src/cvdcheck/chart_detector.py | utilise `select_categories`, ratio 0.8, `n == 0 -> NO_COLOUR` ; n'utilise plus `chroma_min` dans le filtre de mélange |
-| src/cvdcheck/extract.py | import dupliqué supprimé ; `chroma_min` du filtre de mélange seulement pour PNG (`lossy` = JPEG) |
-| evaluation/evaluate_gate.py | `NO_COLOUR` -> "NON_CHART" |
-| tests/ | `synthetic.py` (line_chart, jpeg_roundtrip), `test_chart_detector.py`, `test_clusters.py` (nouveau) |
-| check_pipeline.py | nouveau (manquait dans le zip) |
-| README.md | limites mises à jour avec les chiffres mesurés |
-| results/gate.json, results/eval/summary.md | régénérés |
+| src/cvdcheck/chart_detector.py | the 2 JPG scatter charts refused as "continuous": merge near-identical colours and drop background mixes before deciding (a real colour scale is still refused) |
+| src/cvdcheck/gate/config.py | `merge_delta_e` |
+| src/cvdcheck/extract.py | `_drop_ghost_clusters`: removes tiny mixes of two larger colours (fixes the dpi 200 charts); keeps Oceania |
+| src/cvdcheck/pipeline.py | safety net: a recolouring that scores no better than the original is dropped (`report.note`) |
+| src/cvdcheck/cli.py | prints `report.note`; obsolete "stub" message fixed |
+| app.py | cache key = hash of the file; correct message when no better palette exists; obsolete docstring fixed |
+| tests/ | 6 new tests (ghosts, Oceania, JPEG split colour, colour scale, safety net) |
+| README.md, results/ | real measured numbers, limits |
+
+Still missing (not code): slides/ and report/ are empty.

@@ -158,3 +158,48 @@ def test_background_blend_is_dropped_but_real_pastel_is_kept():
                      [44, 160, 44],     # real green
                      [179, 205, 227]])  # real pastel blue
     assert list(_drop_background_blends(cats, white)) == [False, True, True]
+
+def test_ghost_between_category_and_black_is_dropped_but_real_marker_is_kept():
+    from cvdcheck.extract import _drop_ghost_clusters
+    from cvdcheck.gate.clusters import Cluster
+    from cvdcheck.gate.colour import rgb_to_lab
+
+    def cluster(rgb, share):
+        rgb = np.array(rgb, dtype=float)
+        return Cluster(share=share, rgb=rgb, lab=rgb_to_lab(rgb[None] / 255.0)[0])
+
+    green, black, white = cluster((0, 158, 115), 0.08), cluster((0, 0, 0), 0.01), cluster((255, 255, 255), 0.8)
+    ghost = cluster((0, 140, 102), 0.0001)      # green mixed with black, 800 times smaller than green
+    marker = cluster((213, 94, 0), 0.0003)      # tiny but real: lies on no segment
+    anchors = [white, green, black, ghost, marker]
+    kept = _drop_ghost_clusters([green, ghost, marker], anchors, 12.0, 0.1, 0.0003)
+    assert ghost not in kept and green in kept and marker in kept
+
+
+def test_dark_red_marker_is_not_mistaken_for_a_red_black_mix():
+    # Oceania: (142, 27, 27) is also 0.66 of the way from black to red, but it covers 0.00048.
+    from cvdcheck.extract import _drop_ghost_clusters
+    from cvdcheck.gate.clusters import Cluster
+    from cvdcheck.gate.colour import rgb_to_lab
+
+    def cluster(rgb, share):
+        rgb = np.array(rgb, dtype=float)
+        return Cluster(share=share, rgb=rgb, lab=rgb_to_lab(rgb[None] / 255.0)[0])
+
+    red, black = cluster((214, 40, 41), 0.006), cluster((2, 2, 2), 0.007)
+    oceania = cluster((142, 27, 27), 0.00048)
+    assert oceania in _drop_ghost_clusters([red, oceania], [black, red, oceania], 12.0, 0.1, 0.0003)
+
+
+def test_ghost_filter_keeps_a_category_as_large_as_its_parents():
+    from cvdcheck.extract import _drop_ghost_clusters
+    from cvdcheck.gate.clusters import Cluster
+    from cvdcheck.gate.colour import rgb_to_lab
+
+    def cluster(rgb, share):
+        rgb = np.array(rgb, dtype=float)
+        return Cluster(share=share, rgb=rgb, lab=rgb_to_lab(rgb[None] / 255.0)[0])
+
+    white, dark, middle = cluster((255, 255, 255), 0.8), cluster((0, 0, 128), 0.1), cluster((128, 128, 192), 0.09)
+    # a real mid-blue category lies between white and dark blue, but it is as big as they are
+    assert middle in _drop_ghost_clusters([dark, middle], [white, dark, middle], 12.0, 0.1, 0.0003)
