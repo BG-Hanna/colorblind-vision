@@ -1,5 +1,3 @@
-"""Tests for colour extraction (cvdcheck.extract)."""
-
 import numpy as np
 import pytest
 
@@ -129,9 +127,6 @@ def test_assignment_rejects_invalid_distance():
 
 
 def test_anti_aliased_edge_is_assigned_to_its_own_category_not_a_neighbour():
-    # 65 % green (#2CA02C) over white is (117, 192, 117). It lies closer to a lighter
-    # green centre than to its own, but it is on the white-to-green line: it must be
-    # labelled with the green, with weight 0.65.
     from cvdcheck.extract import _assign_pixels
 
     palette = np.array([[140, 195, 75], [46, 161, 46]], dtype=np.float64)

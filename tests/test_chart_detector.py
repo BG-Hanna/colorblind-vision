@@ -1,5 +1,3 @@
-"""End-to-end tests of the chart detector: each verdict on a figure with known ground truth."""
-
 import numpy as np
 import pytest
 from PIL import Image

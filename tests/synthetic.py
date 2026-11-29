@@ -1,9 +1,3 @@
-"""Synthetic figures with a known ground truth, used by the tests.
-
-Every generator is deterministic so that a failing test is always reproducible.
-Ground truth is stated in each docstring: the number of categories we put in.
-"""
-
 import colorsys
 import io
 
@@ -25,10 +19,7 @@ def blank(height: int = 400, width: int = 400, background=(255, 255, 255)) -> np
 
 
 def bar_chart(colours, height: int = 400, width: int = 400, axes: bool = True) -> np.ndarray:
-    """Vertical bars, one per colour, on a white background.
 
-    Ground truth: len(colours) categories. Black axes are optional (feature F4).
-    """
     image = blank(height, width)
     left = int(0.15 * width)
     base = int(0.9 * height)
@@ -77,13 +68,6 @@ def hue_wheel(n: int) -> list:
 
 
 def line_chart(colours, height: int = 600, width: int = 800, line_px: float = 2.5) -> np.ndarray:
-    """One thin anti-aliased polyline per colour on white, with black axes.
-
-    Ground truth: len(colours) categories. Each line covers well under 0.5 % of the
-    image, like the lines of a real matplotlib chart: this is the case a share threshold
-    on the whole image rejects once JPEG compression has blurred the lines.
-    Drawn at 4x and shrunk, which gives the soft edges of real anti-aliased plots.
-    """
     k = 4
     image = Image.fromarray(blank(height * k, width * k))
     draw = ImageDraw.Draw(image)
@@ -99,7 +83,6 @@ def line_chart(colours, height: int = 600, width: int = 800, line_px: float = 2.
 
 
 def jpeg_roundtrip(rgb: np.ndarray, quality: int = 50) -> np.ndarray:
-    """Compress and decompress as JPEG (blurs thin lines, adds ringing noise)."""
     buffer = io.BytesIO()
     Image.fromarray(rgb).save(buffer, format="JPEG", quality=quality)
     buffer.seek(0)

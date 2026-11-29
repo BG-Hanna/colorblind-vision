@@ -1,5 +1,3 @@
-"""Integration with the team's modules: the gate result must work with viz.make_panel and cli.print_report."""
-
 from types import SimpleNamespace
 
 from PIL import Image

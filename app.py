@@ -1,26 +1,3 @@
-"""app.py - Streamlit dashboard for the CVD checker.   Owner: Sarah
-
-WHAT IT IS FOR
-    A one-page dashboard: upload a chart, see how it looks to people with
-    protanopia / deuteranopia / tritanopia, get a score for each type + the
-    average, and get a recoloured version with a safer palette.
-
-HOW TO RUN  (project root, venv activated, after `pip install -e .`)
-    streamlit run app.py
-
-TWO MODES (automatic)
-    - REAL  : an image is uploaded -> calls pipeline.run(path, out_dir) and shows the real Report.
-    - DEMO  : nothing uploaded yet -> shows 4 example cases with FAKE data (viz.demo_report),
-              clearly labelled, so a new user can see what the app does.
-
-WHAT IT EXPECTS FROM THE REPORT  (same contract as viz.py, see its header)
-    report.original_path, report.gate.verdict / .reason, report.extraction (.n, .palette optional),
-    report.score_before / report.score_after (.score + .per_cvd[type]["score"], 0-100),
-    report.proposal.new_palette (optional), report.recoloured_path, report.panel_path.
-    Fields that do not apply are None: rejected, unsupported or already-good images are handled.
-
-NOTE: it reuses a few helpers from viz.py (colour simulation, labels, demo data).
-"""
 import hashlib
 import tempfile
 from pathlib import Path

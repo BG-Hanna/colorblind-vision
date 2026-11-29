@@ -1,13 +1,3 @@
-"""Generate the evaluation corpus and data/corpus/ground_truth.json.
-
-Run from the project root:   python evaluation/generate_corpus.py
-
-Data: Gapminder (plotly.express.data.gapminder), saved as data/gapminder.csv.
-Every chart is rendered twice (matplotlib and seaborn), at 2 dpi, then the
-supported PNGs are re-saved as JPG at 3 qualities. The supported dpi-100 charts also
-get a transparent-background PNG twin (RGBA). Everything is deterministic
-(no randomness), so re-running gives the same corpus.
-"""
 import datetime
 import json
 import shutil

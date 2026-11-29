@@ -1,5 +1,3 @@
-"""Tests for recolouring (cvdcheck.recolour). The palette is given; choosing it is palette.py's job."""
-
 from types import SimpleNamespace
 
 import numpy as np
@@ -11,7 +9,6 @@ from cvdcheck.recolour import palette_separation, recolour
 
 @pytest.fixture
 def sample():
-    """2x3 image: two categories (red, blue) on a dark-blue-grey background column."""
     rgb = np.array([[[255, 0, 0], [255, 0, 0], [12, 34, 56]],
                     [[0, 0, 255], [0, 0, 255], [12, 34, 56]]], dtype=np.uint8)
     labels = np.array([[0, 0, -1], [1, 1, -1]], dtype=np.int32)

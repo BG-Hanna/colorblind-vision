@@ -1,4 +1,3 @@
-"""Tests for category selection and the blend filter (cvdcheck.gate.clusters)."""
 
 import numpy as np
 
@@ -23,8 +22,6 @@ def test_neutral_clusters_are_not_categories():
 
 
 def test_share_is_relative_to_the_coloured_area():
-    # RED and BLUE cover under 0.5 % of the image but all of the coloured area: both count.
-    # With a floor of 0.2 % of the whole image they would still pass here, with 1 % they would not.
     kept = select_categories([WHITE, RED, BLUE], 12, 0.0003, 0.02)
     assert len(kept) == 2
     assert select_categories([WHITE, RED, BLUE], 12, 0.01, 0.0) == []

@@ -1,5 +1,3 @@
-"""Generates the NON-chart test images in data/non_charts/ (photos + flat non-charts).
-Run from the project root. Charts now come from evaluation/generate_corpus.py."""
 import os
 import numpy as np
 import matplotlib
