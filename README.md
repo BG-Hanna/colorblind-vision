@@ -252,12 +252,3 @@ The latest project report describes an evaluation corpus of **414 images**: 360 
 
 These are results on the project's evaluation corpus, not a guarantee for every real-world chart.
 
-## Limitations
-
-- The tool is designed for categorical charts containing **2–7 flat category colours**; it is not a general-purpose chart understanding system.
-- JPEG compression is a major limitation for colour extraction. Ghost colours and blurred edges can reduce extraction accuracy; PNG images are preferred.
-- Flat-coloured non-chart images (such as some logos or illustrations) can be mistaken for charts, and some gradients may be classified as continuous scales.
-- Very small categories may be missed due to the minimum pixel-share threshold.
-- Recolouring may leave thin original-colour halos around edges where pixels are not confidently assigned to a category.
-- The Okabe–Ito palette is less effective for tritanopia, and charts with seven categories cannot reach the current “good” average-score threshold using the available palette.
-- Thresholds were tuned using the evaluation corpus, so evaluation performance may be optimistic for unseen images.
