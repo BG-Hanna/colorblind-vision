@@ -67,7 +67,7 @@ def main(argv=None):
         if args.force and not kwargs:
             print("Note: pipeline.run() has no 'force' option yet, ignoring --force.")
         report = run(str(image), str(out_dir), **kwargs)
-        if not getattr(report, "original_path", None):      # until Fairouz adds the field
+        if not getattr(report, "original_path", None):     
             report.original_path = str(image)
 
     # the pipeline may already have drawn the panel; otherwise draw it here

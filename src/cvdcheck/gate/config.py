@@ -1,7 +1,7 @@
-"""All thresholds of the chart gate, in one place.
+"""Central configuration for chart detection thresholds.
 
-Every value is an initial, reasoned value. Changes must be justified by the
-evaluation (evaluation/evaluate_gate.py) and recorded in docs/DESIGN_chart_gate.md.
+Threshold changes should be supported by evaluation results
+(evaluation/evaluate_gate.py) and documented in docs/DESIGN_chart_gate.md.
 """
 
 from dataclasses import dataclass
@@ -12,20 +12,19 @@ class ImageLimits:
     """Limits checked before any analysis."""
 
     max_file_bytes: int = 20 * 1024 * 1024
-    min_side_px: int = 64  # smaller than this, no chart can be read
-    max_pixels: int = 40_000_000  # guard against decompression bombs
-    transparent_background: tuple = (255, 255, 255)  # alpha is composited on white
+    min_side_px: int = 64  # Minimum image dimension in pixels
+    max_pixels: int = 40_000_000  # Prevent decompression bombs
+    transparent_background: tuple = (255, 255, 255)  # Background used for transparency
 
 
 @dataclass(frozen=True)
 class GateConfig:
     """Thresholds of the chart gate."""
 
-    # Resolution. Analysed at native size up to this long side: downscaling
-    # blends thin coloured lines with the background and erases their colour.
+    # Preserve thin coloured lines by analysing at native resolution when possible.
     analysis_max_side_px: int = 2000
 
-    # Colour histogram: 4 bits per channel -> 16^3 = 4096 bins.
+    # 4 bits per channel produce 16^3 = 4096 histogram bins.
     quant_bits: int = 4
 
     # Core features (F1-F3). Each one passes or fails.
@@ -35,7 +34,8 @@ class GateConfig:
     f3_min_flat_ratio: float = 0.85
     flat_tolerance: int = 12  # max per-channel range in a 3x3 patch (0-255)
 
-    # Supporting feature (F4): long dark neutral lines, i.e. axes. Adds points only.
+    # Supporting feature (F4): detects long, dark neutral lines such as axes.
+    # Adds a bonus to the score but does not determine acceptance on its own.
     f4_min_axis_fraction: float = 0.40
     f4_neutral_max_range: int = 25
     f4_neutral_max_gray: int = 160
@@ -50,20 +50,18 @@ class GateConfig:
     chroma_min: float = 12.0  # CIELAB chroma under which a colour is neutral
 
     # Which clusters are categories (see gate/clusters.py: select_categories).
-    min_category_share: float = 0.0003  # absolute floor, share of the whole image
-    min_category_fraction: float = 0.02  # relative floor, share of the coloured area
+    min_category_share: float = 0.0003  # Minimum share of the whole image
+    min_category_fraction: float = 0.02  # Minimum share of the total coloured area
 
-    merge_delta_e: float = 5.0  # CIEDE2000: clusters closer than this are one colour (as in extract.py)
+    merge_delta_e: float = 5.0 # Merge clusters closer than this CIEDE2000 distance
 
-    # Blend filter: anti-aliasing mixtures between two larger clusters.
+    # Remove anti-aliased colour mixtures between two larger clusters.
     blend_tolerance_rgb: float = 12.0
-    blend_max_share_ratio: float = 0.5  # used by extract.py (do not change: validated there)
-    # The detector uses a looser ratio: at 0.8 a JPEG blend up to 80 % of a parent's size
-    # is dropped. Measured on the corpus: 0.5 -> 398/414, 0.8 -> 401/414.
-    detect_blend_max_share_ratio: float = 0.8
+    blend_max_share_ratio: float = 0.5  
+    detect_blend_max_share_ratio: float = 0.8 # More permissive threshold for chart detection
 
     # Category counting.
     min_categories: int = 2
     max_categories: int = 7
     continuous_max_clusters: int = 12
-    chain_nn_delta_e: float = 10.0  # median nearest-neighbour dE below this = chain
+    chain_nn_delta_e: float = 10.0  # Below this median distance, clusters may form a gradient chain

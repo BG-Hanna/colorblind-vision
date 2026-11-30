@@ -26,7 +26,7 @@ def detect(path, cfg: GateConfig = GateConfig(), limits: ImageLimits = ImageLimi
 
 
 def detect_array(rgb: np.ndarray, cfg: GateConfig = GateConfig()) -> GateResult:
-    """Classify a decoded (H, W, 3) uint8 RGB image."""
+    # Limit processing cost while preserving native resolution for smaller images.
     small = _limit_resolution(rgb, cfg.analysis_max_side_px)
     levels = 1 << cfg.quant_bits
     index = quantise_index(small, cfg.quant_bits)
@@ -34,6 +34,7 @@ def detect_array(rgb: np.ndarray, cfg: GateConfig = GateConfig()) -> GateResult:
 
     measured = _core_features(small, counts, cfg)
     score = _chart_score(measured, cfg)
+    # A score below the threshold indicates that the image is unlikely to be a chart.
     if score < cfg.min_chart_score:
         return _finish(Reason.NOT_A_CHART, score, measured)
 
@@ -42,9 +43,11 @@ def detect_array(rgb: np.ndarray, cfg: GateConfig = GateConfig()) -> GateResult:
     categories = select_categories(clusters, cfg.chroma_min, cfg.min_category_share,
                                    cfg.min_category_fraction)
     n = len(categories)
+    # Nearby colours may form a continuous gradient rather than distinct categories.
     chain_like = median_nearest_delta_e(categories) < cfg.chain_nn_delta_e
 
     if cfg.max_categories < n <= cfg.continuous_max_clusters and chain_like:
+        # Try to recover distinct categories by merging close colours and removing background blends.
         cleaned = _merge_close(categories, cfg.merge_delta_e)
         keep = _drop_background_blends([c.rgb for c in cleaned], _background_rgb(small))
         cleaned = [c for c, k in zip(cleaned, keep) if k]

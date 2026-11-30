@@ -1,12 +1,12 @@
-"""Image statistics of the gate. Each function is pure: array in, number or bool out.
+"""Image statistics used by the chart gate.
 
-Core features, compared with thresholds in GateConfig:
-  F1  colour coverage of the top-k histogram bins   (charts use few colours)
-  F2  share of the single largest bin               (charts have a flat background)
-  F3  share of pixels in flat 3x3 patches           (charts have flat fills)
+Core features:
+  F1  Colour coverage of the top-k histogram bins.
+  F2  Share of the largest histogram bin.
+  F3  Share of pixels in flat 3x3 neighbourhoods.
 
 Supporting feature:
-  F4  long dark neutral lines                       (axes)
+  F4  Detection of long, dark neutral lines such as chart axes.
 """
 
 import numpy as np
@@ -28,7 +28,7 @@ def largest_bin_share(counts: np.ndarray) -> float:
 
 
 def flat_pixel_ratio(rgb: np.ndarray, tolerance: int) -> float:
-    """Share of pixels whose 3x3 neighbourhood varies by at most `tolerance` per channel."""
+    """Calculate the share of pixels whose 3x3 neighbourhood varies by at most the tolerance per channel."""
     values = rgb.astype(np.int16)
     window = (3, 3, 1)
     spread = (
@@ -46,6 +46,7 @@ def _neutral_dark_mask(rgb: np.ndarray, cfg: GateConfig) -> np.ndarray:
 
 
 def _longest_run_per_row(mask: np.ndarray) -> np.ndarray:
+    """Find the longest consecutive sequence of True values in each row."""
     longest = np.zeros(mask.shape[0], dtype=int)
     for i, row in enumerate(mask):
         if row.any():

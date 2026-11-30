@@ -1,15 +1,13 @@
-"""Colour clusters: the candidate categories of a figure.
+"""Colour clusters: candidate categories extracted from an image.
 
 Steps:
-  1. keep histogram bins covering at least `min_share` of the pixels (a low floor; the real
-     decision "is this a category?" is made later by select_categories);
-  2. describe each bin by the mean colour of its pixels (not the bin centre), so
-     a flat colour split over two bins gives two almost identical means;
-  3. join bins whose means are within `link_delta_e` (single linkage);
-  4. drop blend clusters: anti-aliasing mixtures lying between two larger clusters.
+  1. Keep histogram bins with a share above `min_share`.
+  2. Represent each bin by the mean colour of its pixels.
+  3. Merge bins whose mean colours are within `link_delta_e`.
+  4. Remove clusters that are blends between two larger clusters.
 
-Smooth gradients are not joined in step 3 (neighbours are about 5 to 10 dE
-apart), which is what lets the chart detector recognise a continuous colourmap.
+Nearby colours are grouped, while gradual colour transitions remain
+separate enough to help distinguish continuous colourmaps from categories.
 """
 
 from dataclasses import dataclass
@@ -21,9 +19,9 @@ from .colour import chroma, pairwise_delta_e, rgb_to_lab
 
 @dataclass(frozen=True)
 class Cluster:
-    share: float
-    rgb: np.ndarray  # area-weighted mean, 0-255 floats, shape (3,)
-    lab: np.ndarray  # area-weighted mean, CIELAB, shape (3,)
+    share: float  # Fraction of image pixels represented by the cluster
+    rgb: np.ndarray  # Area-weighted mean RGB colour, shape (3,)
+    lab: np.ndarray  # Area-weighted mean CIELAB colour, shape (3,)
 
     @property
     def chroma(self) -> float:
@@ -32,7 +30,7 @@ class Cluster:
 
 def build_clusters(rgb: np.ndarray, index: np.ndarray, counts: np.ndarray,
                    min_share: float, link_delta_e: float) -> list:
-    """Clusters of the image, largest first."""
+    """Build colour clusters from significant histogram bins, largest first."""
     shares, mean_rgb = _significant_bin_means(rgb, index, counts, min_share)
     if shares.size == 0:
         return []
@@ -53,9 +51,9 @@ def build_clusters(rgb: np.ndarray, index: np.ndarray, counts: np.ndarray,
 
 
 def median_nearest_delta_e(clusters: list) -> float:
-    """Median distance from each cluster to its nearest other cluster.
-
-    Small: colours form a chain (gradient). Large: separated categories.
+    """Calculate the median distance to the nearest other cluster.
+    Small distances suggest a gradual colour transition, while large
+    distances suggest well-separated colour groups.
     """
     if len(clusters) < 2:
         return float("inf")
@@ -66,16 +64,10 @@ def median_nearest_delta_e(clusters: list) -> float:
 
 def drop_blend_clusters(clusters: list, tolerance_rgb: float, max_share_ratio: float,
                         chroma_min=None) -> list:
-    """Remove clusters that lie on the RGB segment between two much larger clusters.
+    """Remove clusters that lie near the segment between two larger clusters.
 
-    A cluster is a blend (anti-aliasing or JPEG mixture) if it is within `tolerance_rgb`
-    of the segment joining two clusters at least 1 / max_share_ratio times larger.
-
-    chroma_min (optional, used by extract.py only): a neutral cluster (text, axes,
-    outlines) can then be a parent only if it is the largest cluster (the background).
-    The chart detector does NOT pass it: it did not help the gate and cost one image
-    (337 -> 336). The extractor needs it: without it a tiny marker lying on the segment
-    between an axis grey and white is dropped (Oceania, share 0.00048, 5 -> 4 colours).
+    If `chroma_min` is provided, only sufficiently coloured clusters can
+    act as parents, except for the largest cluster (the background).
     """
     rgb = np.array([c.rgb for c in clusters], dtype=float)
     shares = np.array([c.share for c in clusters])
@@ -93,17 +85,10 @@ def drop_blend_clusters(clusters: list, tolerance_rgb: float, max_share_ratio: f
 
 def select_categories(clusters: list, chroma_min: float, min_share: float,
                       min_fraction: float) -> list:
-    """Keep the coloured clusters that are real categories, largest first.
+    """Keep clusters that meet the category selection criteria.
 
-    A cluster is kept if
-      - its chroma is at least `chroma_min` (grey, black and white are not categories);
-      - it covers at least `min_share` of the image (absolute floor against specks);
-      - it covers at least `min_fraction` of the *coloured* area (relative floor).
-
-    The relative floor is what makes thin lines and small markers countable: on a
-    JPEG line chart the lines cover under 0.5 % of the image, but each one is a large
-    part of all the coloured pixels. A floor on the share of the whole image rejected
-    them (70 valid JPEG line/scatter charts were wrongly called "too few colours").
+    A cluster must have sufficient chroma and cover enough of both the
+    whole image and the total coloured area.
     """
     coloured = [c for c in clusters if c.chroma >= chroma_min]
     total = sum(c.share for c in coloured)
@@ -111,6 +96,7 @@ def select_categories(clusters: list, chroma_min: float, min_share: float,
 
 
 def _significant_bin_means(rgb, index, counts, min_share):
+    """Calculate the share and mean RGB colour of significant histogram bins."""
     total = counts.sum()
     flat_index = index.ravel()
     sums = np.stack(
@@ -143,6 +129,7 @@ def _connected_labels(adjacent: np.ndarray) -> np.ndarray:
 
 
 def _near_segment_between_two(point, parents, tolerance) -> bool:
+    """Check whether a colour lies near the segment between two parent colours."""
     for i, a in enumerate(parents):
         for b in parents[i + 1:]:
             direction = b - a

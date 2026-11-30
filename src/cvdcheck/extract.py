@@ -25,30 +25,27 @@ class ExtractConfig:
     min_colours: int = 2
     max_colours: int = 7
 
-    # Smallest share of the image a category may cover, for lossless images (PNG).
-    # Low enough to keep a small marker such as Oceania (0.00023 of the image).
+    # Minimum share of the image a category must cover (lossless PNG)
+    # Low enough to preserve small categories, such as Oceania
     min_share: float = 0.0001
 
-    # Same threshold for JPEG input. JPEG noise makes specks of 0.0001 to 0.0003 that
-    # would become fake categories, so JPEG keeps the higher value.
+    #  Higher threshold for JPEG images to avoid detecting compression noise as categories
     min_share_jpeg: float = 0.0003
 
-    # A colour joins its nearest category (full weight) if CIE76 distance <= this.
+    # Maximum CIE76 distance for assigning a colour to its nearest category
     assign_distance: float = 8.0
 
-    # Categories closer than this (CIEDE2000) are one colour. Absorbs JPEG noise.
-    # Checked on the 6 ground-truth palettes: the closest real pair is 14.1, so 5 never merges them.
+    # Maximum CIEDE2000 distance below which similar categories are merged
     merge_delta_e: float = 5.0
 
-    # Edge pixels: anti-aliasing mixes sRGB values linearly, so a mix of background and a
-    # category lies on a straight line in RGB. A colour within this distance (0-255 units,
-    # Euclidean) of that line is a mix. 6 covers rounding and mild JPEG noise.
+    # Maximum RGB distance from the background-to-category blend line
+    # Used to identify anti-aliased edge colours
     blend_residual: float = 6.0
 
-    # Edge pixels with a weight below this are treated as background (no shift).
+    # Minimum edge weight required to apply recolouring
     blend_min_weight: float = 0.05
 
-    # Reuse the gate's clustering parameters, so the category count matches the gate's.
+    # Reuse the gate's clustering parameters to keep category counts consistent
     gate: GateConfig = field(default_factory=GateConfig)
 
 
@@ -65,9 +62,9 @@ class ExtractionError(Exception):
 class Extraction:
     """Extracted palette, category shares, and per-pixel labels and weights."""
 
-    palette: np.ndarray  # (N, 3), uint8, largest category first
-    shares: np.ndarray  # (N,), fraction of all image pixels
-    labels: np.ndarray  # (H, W), category index or -1
+    palette: np.ndarray  # (N, 3), uint8 RGB category colours, sorted by descending share
+    shares: np.ndarray  # (N,), fraction of image pixels belonging to each category
+    labels: np.ndarray  # (H, W), category index for each pixel, or -1 if unassigned
     weights: Optional[np.ndarray] = None  # (H, W), float in [0, 1]; None means 1 where labelled
     background: Optional[np.ndarray] = None  # (3,), float RGB of the background (for edge pixels)
 
@@ -149,14 +146,8 @@ def _validate_image(rgb: np.ndarray) -> np.ndarray:
 
 def extract_palette(rgb: np.ndarray, cfg: ExtractConfig = ExtractConfig(), lossy: bool = False) -> Extraction:
     """
-    Extract categorical colours and assign image pixels to them.
-
-    Raises ExtractionError if the number of categories is outside [min_colours, max_colours].
-
-    lossy=True (JPEG input) turns off the chroma guard of the blend filter. On a lossless
-    image a tiny marker lying between an axis grey and white is a real category and the
-    guard keeps it (Oceania, share 0.00048). On a JPEG the same rule keeps compression
-    ghosts as extra categories (rainbow pie q50: 6 colours instead of 5).
+    -Extract categorical colours and assign image pixels to them.
+    -Raises ExtractionError if the number of categories is outside [min_colours, max_colours](configured range).
     """
 
     _validate_config(cfg)
@@ -183,7 +174,7 @@ def extract_palette(rgb: np.ndarray, cfg: ExtractConfig = ExtractConfig(), lossy
         categories = _drop_ghost_clusters(categories, clusters, GHOST_TOLERANCE, GHOST_MAX_SHARE_RATIO,
                                           GHOST_MAX_SHARE)
 
-    # JPEG ringing can leave a background/line mix as a category, e.g. (233, 254, 233).
+    # Remove artificial colours caused by JPEG compression and edge blending
     keep = _drop_background_blends([c.rgb for c in categories], _background_rgb(image))
     categories = [c for c, k in zip(categories, keep) if k]
 
@@ -194,7 +185,7 @@ def extract_palette(rgb: np.ndarray, cfg: ExtractConfig = ExtractConfig(), lossy
             f"Found {n_categories} categories; expected {cfg.min_colours} to {cfg.max_colours}.",
         )
 
-    # _merge_close returns clusters sorted by descending share; the filter keeps that order.
+    # Store category colours in descending order of pixel share
     palette = np.clip(np.rint(np.array([c.rgb for c in categories])), 0, 255).astype(np.uint8)
     shares = np.asarray([c.share for c in categories], dtype=np.float64)
 
@@ -244,9 +235,9 @@ def _merge_close(categories, max_de):
 
 
 def _drop_ghost_clusters(categories, anchors, tolerance, max_share_ratio, max_share=1.0):
-    """Remove categories that are tiny mixes of two larger clusters (see GHOST_TOLERANCE).
-
-    Only clusters covering less than `max_share` of the image are candidates.
+    """
+    -Remove categories that are tiny mixes of two larger clusters (see GHOST_TOLERANCE).
+    -Only clusters covering less than `max_share` of the image are candidates.
     """
     kept = []
     for cluster in categories:
@@ -281,11 +272,8 @@ def _background_rgb(image: np.ndarray) -> np.ndarray:
 
 
 def _drop_background_blends(categories_rgb, background_rgb, tolerance=BLEND_LINE_TOLERANCE):
-    """Return a boolean mask, one entry per category: False for each category that lies on the
-    straight RGB line from the background to another category (within tolerance, strictly
-    between the two ends). Such a colour is a mix of background and a line, not a series colour.
-
-    Returns an all-True mask for zero or one category, and when the background is degenerate.
+    """
+    -Remove colours that lie on the RGB line between the background and another category as they may be anti-aliased blends.
     """
 
     rgb = np.asarray(categories_rgb, dtype=np.float64).reshape(-1, 3)
@@ -308,18 +296,15 @@ def _drop_background_blends(categories_rgb, background_rgb, tolerance=BLEND_LINE
 
 
 def _label_colours(colours_rgb, palette_rgb, max_distance, background_rgb, blend_residual, blend_min_weight):
-    """Label and weight each distinct colour. Returns (labels, weights), one value per colour.
+    """Assign a category label and weight to each distinct colour.
 
-    Rules, in order:
-      line      the colour lies on the straight line (in RGB) from the background B to one
-                category centre C_k, within blend_residual: it is B + t (C_k - B). Label k,
-                weight t (exactly 1 for a category colour, a fraction on an edge).
-                This is the right model for anti-aliasing, so an edge is always assigned to
-                the category it is made of, never to a neighbouring category.
-      near      otherwise, a colour within max_distance (CIE76) of its nearest category and
-                not closer to the background: label it, weight 1. This absorbs JPEG noise
-                inside a bar, which lies on no exact line.
-      none      otherwise: label -1, weight 0 (background, text, axes).
+    Rules:
+    line: Colour lies on the RGB line between the background and a category.
+            Assign that category with a fractional weight based on its position.
+            This handles anti-aliased edge colours.
+    near: Otherwise, assign the nearest category if it is within max_distance
+            (CIE76) and not closer to the background. Weight is 1.
+    none: Otherwise, leave the colour unassigned (label -1, weight 0).
     """
     rows = np.arange(len(colours_rgb))
     colours_lab = rgb_to_lab(colours_rgb / 255.0)
@@ -367,10 +352,9 @@ def _assign_pixels(
     blend_residual: float = 6.0,
     blend_min_weight: float = 0.05,
 ):
-    """Label and weight every pixel. Returns (labels (H, W) int32, weights (H, W) float64).
-
-    Works on distinct colours only, so large images stay fast. Processed in chunks to
-    bound memory.
+    """
+    -Assign category labels and weights to every pixel.
+    -Processes distinct colours in chunks to reduce memory usage.
     """
 
     image = np.asarray(rgb)
