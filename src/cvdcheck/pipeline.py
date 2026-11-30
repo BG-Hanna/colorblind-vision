@@ -20,8 +20,8 @@ class Report:
     proposal: Any = None
     recoloured_path: Optional[str] = None
     panel_path: Optional[str] = None
-    palette_after: Any = None      # colours found again in the recoloured image
-    note: Optional[str] = None     # why a recolouring was dropped, if it was
+    palette_after: Any = None      
+    note: Optional[str] = None    
 
 # adapters
 def _default_detector() -> Callable[..., Any]:
@@ -37,18 +37,17 @@ def _default_extractor() -> Callable[..., Any]:
     try:
         from cvdcheck.extract import extract_colours
     except ImportError as e:
-        raise NotImplementedError(f"extract.extract_colours() does not exist yet (Hanna's module).") from e
+        raise NotImplementedError(f"extract.extract_colours() does not exist yet.") from e
     return extract_colours
 
 def _default_recolourer() -> Callable[..., Any]:
     try:
         from cvdcheck.recolour import recolour
     except ImportError as e:
-        raise NotImplementedError(f"recolour.recolour() does not exist yet (Hanna's module).") from e
+        raise NotImplementedError(f"recolour.recolour() does not exist yet.") from e
     return recolour
 
 def _extraction_errors():
-    """Exception type(s) raised by Hanna's extractor when it cannot find 2 to 7 colours."""
     try:
         from cvdcheck.extract import ExtractionError
         return ExtractionError
@@ -57,7 +56,7 @@ def _extraction_errors():
 
 # helpers
 def _load_full_rgb(path):
-    """Full-size HxWx3 uint8, transparency composited onto white."""
+    """Load a full-size RGB image, compositing transparency onto white."""
     im = Image.open(path).convert("RGBA")
     bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
     bg.alpha_composite(im)
@@ -67,8 +66,10 @@ def _gate(verdict, reason=""):
     return SimpleNamespace(verdict=verdict, reason=reason)
 
 def _score_output(new_rgb, ex, fallback, T):
-    """Score what was really painted: the median colour, in the recoloured image,
-    of the pixels of each category. Falls back to the proposal's score if that fails."""
+    """Score the actual recoloured pixels using the median colour of each category.
+
+    Falls back to the proposed palette's score if the output cannot be evaluated.
+    """
     img = np.asarray(new_rgb, dtype=np.uint8)[..., :3]
     labels = np.asarray(ex.labels)
     if img.shape[:2] != labels.shape:
@@ -110,7 +111,7 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
     # colours of the categories
     try:
         ex = (extractor or _default_extractor())(rgb, is_jpeg)
-    except _extraction_errors() as e:                # e.g. JPEG noise gives too many colours
+    except _extraction_errors() as e:              
         report.gate = _gate("CHART_UNSUPPORTED", f"Colour extraction failed: {e}")
         return finish()
     report.extraction = ex
@@ -125,12 +126,12 @@ def run(path, out_dir, force=False, T=15.0, *, detector=None, extractor=None, re
     # score
     report.score_before = score_palette(palette, T)
     if is_readable(report.score_before):
-        return finish()                # readable for every type: nothing to recolour
+        return finish()             
 
-    # propose, recolour, score again
+   # Recolour only if the proposed palette offers a sufficient improvement.
     proposal = propose_palette(palette, T)
     if proposal.score.score < report.score_before.score + MIN_GAIN:
-        return finish()                # recolouring would not clearly help: leave the chart alone
+        return finish()                
     report.proposal = proposal
     new_rgb = (recolourer or _default_recolourer())(rgb, ex, proposal.new_palette)
     out_img = out_dir / f"{path.stem}_recoloured.png"

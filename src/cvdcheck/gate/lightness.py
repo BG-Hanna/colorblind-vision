@@ -1,4 +1,4 @@
-"""Lightness monotonicity along a colour chain (owner: khaoula, with Fairouz).
+"""Lightness monotonicity along a colour chain
 
 A sequential colourmap (viridis) gets monotonically lighter or darker. A rainbow
 does not, and is a known accessibility problem.

@@ -69,6 +69,7 @@ def ciede2000(lab1, lab2):
     """Colour difference between two Lab arrays (..., 3); broadcasts like numpy."""
     L1, a1, b1 = np.moveaxis(np.asarray(lab1, dtype=np.float64), -1, 0)
     L2, a2, b2 = np.moveaxis(np.asarray(lab2, dtype=np.float64), -1, 0)
+
     # chroma, with the correction for near-grey colours
     C1, C2 = np.hypot(a1, b1), np.hypot(a2, b2)
     C_avg7 = ((C1 + C2) / 2) ** 7
@@ -77,6 +78,7 @@ def ciede2000(lab1, lab2):
     C1, C2 = np.hypot(a1, b1), np.hypot(a2, b2)
     h1 = np.degrees(np.arctan2(b1, a1)) % 360
     h2 = np.degrees(np.arctan2(b2, a2)) % 360
+
     # differences in lightness, chroma and hue
     both_coloured = C1 * C2 != 0
     dh = h2 - h1
@@ -84,12 +86,14 @@ def ciede2000(lab1, lab2):
     dh = np.where(both_coloured, dh, 0.0)
     dL, dC = L2 - L1, C2 - C1
     dH = 2 * np.sqrt(C1 * C2) * np.sin(np.radians(dh / 2))
+
     # averages
     L_avg, C_avg = (L1 + L2) / 2, (C1 + C2) / 2
     h_sum = h1 + h2
     h_avg = np.where(~both_coloured, h_sum,
                      np.where(np.abs(h1 - h2) <= 180, h_sum / 2,
                               np.where(h_sum < 360, (h_sum + 360) / 2, (h_sum - 360) / 2)))
+    
     # weights that adapt to lightness, chroma and hue
     h = np.radians(h_avg)
     T_hue = (1 - 0.17 * np.cos(h - np.radians(30)) + 0.24 * np.cos(2 * h)
@@ -97,6 +101,7 @@ def ciede2000(lab1, lab2):
     S_L = 1 + 0.015 * (L_avg - 50) ** 2 / np.sqrt(20 + (L_avg - 50) ** 2)
     S_C = 1 + 0.045 * C_avg
     S_H = 1 + 0.015 * C_avg * T_hue
+
     # blue-region rotation term
     R_C = 2 * np.sqrt(C_avg ** 7 / (C_avg ** 7 + 25.0 ** 7))
     R_T = -np.sin(np.radians(60 * np.exp(-(((h_avg - 275) / 25) ** 2)))) * R_C
@@ -105,8 +110,7 @@ def ciede2000(lab1, lab2):
     return np.sqrt(np.maximum(tl ** 2 + tc ** 2 + th ** 2 + R_T * tc * th, 0.0))
 
 def pairwise_de(palette, cvd=None):
-    """KxK symmetric table of differences between the colours of `palette`.
-    With `cvd`, the colours are simulated for that type first."""
+    """Calculate pairwise CIEDE2000 differences, optionally after CVD simulation."""
     rgb = as_rgb(palette)
     if cvd is not None:
         rgb = simulate(rgb, cvd)

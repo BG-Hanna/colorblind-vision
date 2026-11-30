@@ -11,9 +11,9 @@ class RecolourResult:
     rgb: np.ndarray  # (H, W, 3) uint8, or (H, W, 4) if an alpha channel was given
     palette_before: np.ndarray  # (N, 3) uint8, original category colours
     palette_after: np.ndarray  # (N, 3) uint8, new colours in the same order
-    separation_before: float  # worst CIEDE2000 distance over normal vision and the 3 CVD views
-    separation_after: float
-    changed_pixels: int
+    separation_before: float  # Minimum CIEDE2000 separation across normal and CVD views
+    separation_after: float  # Minimum CIEDE2000 separation after recolouring
+    changed_pixels: int  # Number of pixels assigned to a category
 
     def __array__(self, dtype=None, copy=None):
         """Lets np.asarray(result) give the recoloured image (the pipeline relies on this)."""
@@ -21,6 +21,10 @@ class RecolourResult:
 
 
 def palette_separation(palette) -> float:
+    """
+    Return the minimum pairwise CIEDE2000 separation across normal
+    vision and all supported colour vision deficiency simulations.
+    """
     palette = as_rgb(palette)
     if len(palette) < 2:
         return float("inf")
@@ -31,6 +35,14 @@ def palette_separation(palette) -> float:
 
 
 def recolour(rgb, extraction, new_palette, alpha=None) -> RecolourResult:
+    """
+    Recolour image categories using a replacement palette.
+
+    Fully assigned pixels are recoloured in CIELAB, while anti-aliased
+    edge pixels are blended with the background using their weights.
+
+    If provided, the original alpha channel is preserved.
+    """
     image = _validate_image(rgb)
     original = as_rgb(extraction.palette)
     new = as_rgb(new_palette)
@@ -64,7 +76,7 @@ def recolour(rgb, extraction, new_palette, alpha=None) -> RecolourResult:
         mixed = np.asarray(background, dtype=np.float64) + t * (new[labels[edge]] - np.asarray(background))
         out[edge] = np.round(np.clip(mixed, 0, 255)).astype(np.uint8)
     else:
-        # No background known (older extractions): weighted shift in CIELAB.
+        # Without background information, apply a weighted CIELAB shift to all assigned pixels
         lab = rgb_to_lab(image)
         lab[mask] += weights[mask][:, None] * shift[labels[mask]]
         out[mask] = _lab_to_uint8(lab[mask])

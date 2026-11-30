@@ -1,13 +1,13 @@
-"""Accept only well-formed PNG or JPEG files and decode them to RGB.
+"""Validate PNG and JPEG files and decode them into RGB images.
 
-Checks, in order, each failure with a stable error code:
-  1. file exists and size is sensible          FILE_NOT_FOUND / FILE_SIZE
-  2. magic bytes say PNG or JPEG               UNSUPPORTED_FORMAT
-  3. file decodes (CRC, truncation)            CORRUPT
-  4. dimensions within limits                  TOO_SMALL / TOO_LARGE
-  5. decoded format matches the magic bytes    CORRUPT
+Validation steps:
+  1. Check file existence and size (FILE_NOT_FOUND / FILE_SIZE).
+  2. Identify the format using magic bytes (UNSUPPORTED_FORMAT).
+  3. Verify file structure and decode the image (CORRUPT).
+  4. Check image dimensions (TOO_SMALL / TOO_LARGE).
+  5. Ensure the decoded format matches the detected format (CORRUPT).
 
-Magic bytes are read before Pillow: a GIF renamed "chart.png" is rejected by content.
+The format is identified from file contents, not the filename.
 """
 
 from dataclasses import dataclass
@@ -23,7 +23,7 @@ JPEG_MAGIC = b"\xff\xd8\xff"
 
 
 class InvalidImageError(Exception):
-    """An input was rejected. `code` is stable and safe to log or to test against."""
+    """Exception raised when an image fails validation."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -98,6 +98,7 @@ def _verify_structure(path: Path) -> None:
 
 
 def _check_dimensions(width: int, height: int, limits: ImageLimits) -> None:
+    """Reject images outside the configured dimension limits."""
     if width * height > limits.max_pixels:
         raise InvalidImageError(
             "TOO_LARGE", f"{width}x{height} pixels exceeds the limit of {limits.max_pixels}."

@@ -1,9 +1,7 @@
 """Result types of the chart gate.
 
-Two levels of information, on purpose:
-  - `Verdict` is the coarse answer the rest of the app branches on
-    (NON_CHART / CHART_UNSUPPORTED / CHART_SUPPORTED).
-  - `Reason` is the precise cause, used for the message and for evaluation.
+`Verdict` represents the general outcome, while `Reason` identifies
+the precise cause behind it.
 """
 
 from dataclasses import dataclass, field
@@ -18,7 +16,7 @@ class Verdict(str, Enum):
     UNSUPPORTED = "CHART_UNSUPPORTED"
     SUPPORTED = "CHART_SUPPORTED"
 
-    def __str__(self) -> str:  # f-strings must show "CHART_SUPPORTED", not "Verdict.SUPPORTED"
+    def __str__(self) -> str: 
         return self.value
 
 
@@ -54,11 +52,9 @@ VERDICT_OF = {
 
 @dataclass(frozen=True)
 class Category:
-    """A colour the gate counted as one category of the chart."""
-
-    share: float  # fraction of analysed pixels
-    rgb: tuple  # mean colour, 0-255 floats
-    lab: tuple  # mean colour in CIELAB
+    share: float 
+    rgb: tuple  
+    lab: tuple  
 
     @property
     def hex(self) -> str:
@@ -68,8 +64,7 @@ class Category:
 
 @dataclass(frozen=True)
 class LightnessReport:
-    """Order of lightness along a continuous colourmap. Information only."""
-
+    """Lightness ordering along a continuous colourmap."""
     n_points: int
     spearman_rho: float
     is_monotonic: bool
