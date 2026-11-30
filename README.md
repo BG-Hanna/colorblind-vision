@@ -100,14 +100,12 @@ colorblind-vision/
 │   ├── non_charts/                  # Negative examples for the chart gate
 │   └── README.md                      # Dataset details
 │
-├── tests/                             # Automated unit and integration tests
-├── results/                             # Evaluation summaries, tables and plots
-├── report/                              # Project report materials
-└── slides/                               # Presentation materials
+├── tests/                             # Automated unit and integration tests                           
+└── results/                               ## Evaluation summaries, tables and plots
 ```
 
 ### 1. Clone the repository
-test 
+
 ```bash
 git clone https://github.com/BG-Hanna/colorblind-vision.git
 cd colorblind-vision
