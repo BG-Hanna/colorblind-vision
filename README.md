@@ -33,7 +33,7 @@ The tool is available through a **Streamlit dashboard** and a **command-line int
 
 | Property | Supported scope |
 |---|---|
-| Image formats | PNG, JPG, JPEG |
+| Image formats | PNG, JPG |
 | Chart types | Categorical charts, such as bar, line, scatter, pie, and stacked bar charts |
 | Category colours | 2–7 distinct colours |
 
